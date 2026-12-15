@@ -2,13 +2,55 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Research articles as three-panel visual stories: why, how and what." />
-    <title>Picstract</title>
+    <title>Picstract: research, in three pictures</title>
+    <meta name="description" content="Upload a research paper and Picstract turns it into a three-panel cartoon story: why the authors did it, how they did it and what they found, with quotes from the paper itself." />
+    <meta name="keywords" content="Picstract, research paper summary, science explained, visual abstract, graphical abstract, science comics, explain research papers, science communication, plain language summary" />
+    <link rel="canonical" href="https://picstract.com/" />
+
+    <!-- Link previews on Facebook, LinkedIn, WhatsApp, Slack, iMessage and others (Open Graph).
+         URLs here must be absolute; update them if the site moves to another address. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Picstract" />
+    <meta property="og:title" content="Picstract: research, in three pictures" />
+    <meta property="og:description" content="Research papers as three-panel cartoon stories: why they did it, how they did it and what they found." />
+    <meta property="og:url" content="https://picstract.com/" />
+    <meta property="og:image" content="https://picstract.com/social-preview.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A Picstract comic strip: three hand-drawn cartoon panels labelled Why?, How? and What? that tell the story of a research paper." />
+    <meta property="og:locale" content="en_US" />
+
+    <!-- Link previews on X (Twitter). The card type has no Open Graph fallback;
+         the rest repeats the tags above so the preview does not depend on it. -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Picstract: research, in three pictures" />
+    <meta name="twitter:description" content="Research papers as three-panel cartoon stories: why they did it, how they did it and what they found." />
+    <meta name="twitter:image" content="https://picstract.com/social-preview.png" />
+    <meta name="twitter:image:alt" content="A Picstract comic strip: three hand-drawn cartoon panels labelled Why?, How? and What? that tell the story of a research paper." />
+
+    <!-- Icons: the SVG for modern browser tabs, the ICO (16, 32 and 48 px) for older browsers and
+         search results, and the full-bleed 180 px PNG for iPhone and iPad home screens. -->
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <!-- Lets Picstract be installed as an app (Android, desktop Chrome and Edge, and Safari's
+         Add to Home Screen), opening full screen with its own name, icons and colours. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Picstract" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="application-name" content="Picstract" />
+
+    <!-- Tints the mobile browser bar to match the cream header. -->
+    <meta name="theme-color" content="#fff6e0" />
   </head>
   <body>
     <div id="root"></div>
+    <noscript>Picstract needs JavaScript to show its comic strips. Please switch it on and reload.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

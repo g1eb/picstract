@@ -55,7 +55,7 @@ function PaperLoader({ slug }: { slug: string }) {
   useEffect(() => {
     if (state.kind === 'ready') document.title = `${state.paper.title} · Picstract`
     return () => {
-      document.title = 'Picstract'
+      document.title = 'Picstract: research, in three pictures'
     }
   }, [state])
 
