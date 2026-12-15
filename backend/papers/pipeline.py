@@ -228,6 +228,8 @@ def run_analysis(job: Job) -> None:
 
 
 ILLUSTRATION_RULES = (
+    "One single scene that fills the whole frame edge to edge, with a colored background; "
+    "not a comic strip, storyboard or grid of small frames. "
     "Flat vector cartoon illustration: bold simple shapes, clean outlines, flat colors, "
     "no gradients or photorealism. Absolutely no text, letters, words, numbers, labels, "
     "logos, signs or speech bubbles anywhere in the image."
