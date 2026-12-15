@@ -1,0 +1,6 @@
+Django>=5.2,<5.3
+djangorestframework>=3.18,<4
+django-cors-headers>=4.9,<5
+django-environ>=0.14,<1
+celery[redis]>=5.7,<6
+psycopg[binary]>=3.3,<4
