@@ -7,6 +7,8 @@ export const panelColors = {
   what: '#1f9d4c',
 } as const
 
+export const panelKickers = { why: 'Why?', how: 'How?', what: 'What?' } as const
+
 export const theme = createTheme({
   palette: {
     mode: 'dark',

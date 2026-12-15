@@ -6,6 +6,7 @@ import {
   Button,
   Chip,
   CircularProgress,
+  Divider,
   Paper,
   Snackbar,
   Stack,
@@ -16,7 +17,8 @@ import ContentCopy from '@mui/icons-material/ContentCopy'
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import { ApiError, getPaper, type Paper as PaperData } from '../api.ts'
-import StoryPanel from '../components/StoryPanel.tsx'
+import ComicStrip from '../components/ComicStrip.tsx'
+import PanelExplanation from '../components/PanelExplanation.tsx'
 import { formatAuthors, formatNumber } from '../format.tsx'
 
 gsap.registerPlugin(useGSAP)
@@ -85,7 +87,7 @@ function PaperView({ paper }: { paper: PaperData }) {
 
   useGSAP(
     () => {
-      gsap.from('.story-panel', { y: 32, opacity: 0, duration: 0.7, stagger: 0.25, ease: 'power2.out' })
+      gsap.from('.comic-panel', { y: 32, opacity: 0, duration: 0.7, stagger: 0.25, ease: 'power2.out' })
     },
     { scope: container },
   )
@@ -122,10 +124,22 @@ function PaperView({ paper }: { paper: PaperData }) {
         </Stack>
       </Stack>
 
-      <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' } }}>
-        {paper.panels.map((panel) => (
-          <StoryPanel key={panel.kind} panel={panel} analysis={analysis[panel.kind]} />
-        ))}
+      <ComicStrip panels={paper.panels} />
+
+      <Box component="section" sx={{ pt: { xs: 2, md: 4 } }}>
+        <Divider sx={{ mb: 4, '&::before, &::after': { borderTopWidth: 2 } }}>
+          <Typography variant="h5" component="h2" sx={{ fontWeight: 700, px: 1 }}>
+            The story, explained
+          </Typography>
+        </Divider>
+        <Typography color="text.secondary" sx={{ textAlign: 'center', mt: -2, mb: 4 }}>
+          What each panel stands for, with the sentences from the paper behind it.
+        </Typography>
+        <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' } }}>
+          {paper.panels.map((panel) => (
+            <PanelExplanation key={panel.kind} panel={panel} analysis={analysis[panel.kind]} />
+          ))}
+        </Box>
       </Box>
 
       {analysis.numbers?.length > 0 && (
