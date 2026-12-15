@@ -37,6 +37,12 @@ class ParseTeiTests(SimpleTestCase):
         ])
         self.assertEqual(paper.reference_count, 5)
 
+    def test_drop_cap_misread_as_heading_is_rejoined(self):
+        tei = make_tei(sections=("B",)).replace("<p>Sleep deprivation", "<p>acteria and archaea. Sleep deprivation", 1)
+        paper = parse_tei(tei)
+        self.assertEqual(paper.sections[0].heading, "")
+        self.assertTrue(paper.sections[0].paragraphs[0].startswith("Bacteria and archaea."))
+
     def test_to_dict_is_json_ready(self):
         data = parse_tei(make_tei()).to_dict()
         self.assertEqual(data["sections"][0]["heading"], "Introduction")

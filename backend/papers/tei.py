@@ -106,6 +106,10 @@ def parse_tei(xml: str | bytes) -> ParsedPaper:
         for div in body.findall("tei:div", NS):
             paragraphs = [t for t in (_text(p) for p in div.findall("tei:p", NS)) if t]
             heading = _text(div.find("tei:head", NS))
+            if len(heading) == 1 and heading.isalpha() and paragraphs and paragraphs[0][:1].islower():
+                # A drop cap ("B" + "acteria and archaea ...") misread as a heading.
+                paragraphs[0] = heading + paragraphs[0]
+                heading = ""
             if not heading and paper.sections:
                 paper.sections[-1].paragraphs.extend(paragraphs)  # continues the previous section
             elif heading or paragraphs:

@@ -17,9 +17,9 @@ from .tei import ParsedPaper, parse_tei
 
 logger = logging.getLogger(__name__)
 
-# What a research article minimally looks like once GROBID has read it.
+# What a research article minimally looks like once GROBID has read it. Section headings are
+# not required: short Science / Nature reports have none. The screening model judges structure.
 MIN_WORDS = 1500
-MIN_HEADED_SECTIONS = 3
 MIN_REFERENCES = 3
 
 
@@ -63,8 +63,6 @@ def check_structure(parsed: ParsedPaper) -> None:
         problem = "no title was found"
     elif parsed.word_count < MIN_WORDS:
         problem = f"it has fewer than {MIN_WORDS} words of body text"
-    elif parsed.headed_section_count < MIN_HEADED_SECTIONS:
-        problem = "it has no recognizable sections"
     elif parsed.reference_count < MIN_REFERENCES:
         problem = "it has no reference list"
     else:

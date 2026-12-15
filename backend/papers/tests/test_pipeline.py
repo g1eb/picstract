@@ -119,7 +119,6 @@ class ParsingStageTests(TestCase):
     def test_not_a_research_article(self):
         cases = {
             "words": make_tei(words_per_section=100),
-            "sections": make_tei(sections=("Intro", "Body"), words_per_section=1000),
             "references": make_tei(references=0),
             "title": make_tei(title=""),
         }
@@ -131,6 +130,11 @@ class ParsingStageTests(TestCase):
                 self.assertFalse(job.upload)
                 self.assertEqual(job.extracted, {})
         self.assertFalse(Paper.objects.exists())
+
+    def test_article_without_section_headings_is_accepted(self):
+        # Short Science / Nature reports run as one block of text.
+        job = self.run_job(self.make_job(), make_tei(sections=("",), words_per_section=3000))
+        self.assertEqual(job.status, Job.Status.CLASSIFYING)
 
     def test_unparseable_pdf(self):
         job = self.run_job(self.make_job(), side_effect=GrobidRejected("204"))
