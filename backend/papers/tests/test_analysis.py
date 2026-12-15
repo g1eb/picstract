@@ -34,7 +34,8 @@ class AnalysisStageTests(TestCase):
     def run_job(self, job: Job, analysis: Analysis, **response_kwargs) -> Job:
         response_kwargs = {"input_tokens": 12_000, "output_tokens": 6000, **response_kwargs}
         self.fake = fake_claude.client(returns=fake_claude.response(analysis, **response_kwargs))
-        with mock.patch("papers.llm.get_client", return_value=self.fake):
+        with mock.patch("papers.llm.get_client", return_value=self.fake), \
+                mock.patch("papers.tasks.pipeline.run_illustration"):
             process_job.apply(args=[str(job.id)])
         job.refresh_from_db()
         return job

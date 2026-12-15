@@ -3,17 +3,18 @@
 import logging
 
 from django.conf import settings
+from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import F, Q
 from django.utils import timezone
 from pypdf import PdfReader
 
-from . import grobid, llm
+from . import grobid, llm, recraft
 from .analysis import analysis_request
 from .bibtex import make_bibtex
 from .classify import Classification, classification_request
 from .identifiers import arxiv_year, find_identifiers_in_text, publication_year, title_key
-from .models import DocumentHash, Job, Panel, Paper
+from .models import DocumentHash, Job, Panel, Paper, make_token
 from .tei import ParsedPaper, parse_tei
 from .verify import PANELS, VerificationFailed, verify
 
@@ -224,3 +225,38 @@ def run_analysis(job: Job) -> None:
         job.status = Job.Status.ILLUSTRATING
         job.save(update_fields=["extracted", "status", "updated_at"])
     logger.info("Job %s analyzed; dropped %s", job.id, report.to_dict())
+
+
+ILLUSTRATION_RULES = (
+    "Flat vector cartoon illustration: bold simple shapes, clean outlines, flat colors, "
+    "no gradients or photorealism. Absolutely no text, letters, words, numbers, labels, "
+    "logos, signs or speech bubbles anywhere in the image."
+)
+
+
+def illustration_prompt(visual_style: str, scene: str) -> str:
+    return f"{scene}\n\nStyle: {visual_style}\n\n{ILLUSTRATION_RULES}"
+
+
+def run_illustration(job: Job) -> None:
+    """Illustration stage: draw each panel still missing an image, then publish the paper.
+
+    Panels are saved one at a time, so a retry after a failure only draws what's missing.
+    """
+    paper = job.paper
+    visual_style = paper.analysis.get("visual_style", "")
+    for panel in paper.panels.filter(image=""):
+        image = recraft.generate(
+            illustration_prompt(visual_style, panel.alt_text),
+            model=settings.ILLUSTRATION_MODEL,
+            size=settings.ILLUSTRATION_SIZE,
+        )
+        charge(job, image.cost_usd)
+        panel.image.save(f"{paper.pk}-{panel.kind}-{make_token()}.{image.extension}",
+                         ContentFile(image.data))
+
+    with transaction.atomic():
+        paper.is_published = True
+        paper.save(update_fields=["is_published", "updated_at"])
+        finish(job, Job.Status.DONE)
+    logger.info("Job %s published %s", job.id, paper.slug)
