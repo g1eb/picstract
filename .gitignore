@@ -1,0 +1,30 @@
+# Environment
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+backend/staticfiles/
+backend/media/
+db.sqlite3
+
+# Node
+node_modules/
+dist/
+*.log
+
+# Uploads and generated output
+*.pdf
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
