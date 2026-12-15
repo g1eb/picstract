@@ -1,28 +1,32 @@
 import { useEffect, useRef } from 'react'
 
-// A field of paper planes behind the page, flying from the bottom left to the top right.
-// Each plane turns its nose a little towards the pointer, more the closer it is.
+// A field of paper planes parked behind the page, all pointing up and to the right. Each plane
+// turns its nose a little towards the mouse, more the closer it is, and settles back when the
+// mouse leaves. Nothing moves otherwise.
+//
+// Every plane is its own small layer that only ever rotates, so the browser can turn them
+// without repainting the page, and the animation loop runs only while planes are turning.
 
 const SPACING = 150 // distance between planes, in CSS pixels
-const SPEED = 14 // pixels per second along the diagonal
 const HEADING = -45 // degrees: up and to the right
 const MAX_TURN = 55 // how far a plane will turn towards the pointer
-const REACH = 420 // pixels: the pointer's pull halves roughly every this far
-const STROKE = '#555'
-const SVG_NS = 'http://www.w3.org/2000/svg'
+const REACH = 420 // pixels: the pointer's pull fades over roughly this distance
+const SIZE = 32
 
-// A dart seen from above, nose along +x, drawn around its centre.
-const PLANE = `
-  <path d="M15 0 L-12 -10 L-6 0 L-12 10 Z" fill="#fffbf2" />
-  <path d="M15 0 L-12 -10 L-6 0 L-12 10 Z M15 0 L-6 0 M-6 0 L-10 4" fill="none" />`
+// A dart seen from above, nose along +x, centred in a 32 x 32 box.
+const PLANE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 32 32" width="${SIZE}" height="${SIZE}"
+  fill="#fffbf2" stroke="#555" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M15 0 L-12 -10 L-6 0 L-12 10 Z" />
+  <path d="M15 0 L-6 0 M-6 0 L-10 4" fill="none" />
+</svg>`
 
 interface Plane {
-  el: SVGGElement
-  x: number // home position in the repeating grid
+  el: HTMLDivElement
+  x: number // centre, in viewport pixels
   y: number
   scale: number
-  phase: number
-  angle: number // current heading, eased towards the target
+  angle: number
+  target: number
 }
 
 /** Deterministic noise, so the field looks the same on every visit and resize. */
@@ -36,118 +40,118 @@ function angleDiff(a: number, b: number) {
 }
 
 export default function PaperPlanes() {
-  const svgRef = useRef<SVGSVGElement>(null)
+  const fieldRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const svg = svgRef.current
-    if (!svg) return
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const pointer = { x: 0, y: 0, active: false }
+    const field = fieldRef.current
+    if (!field) return
+    const instant = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     let planes: Plane[] = []
-    let width = 0
-    let height = 0
+    let pointer: { x: number; y: number } | null = null
+    let frame = 0
+    let last = 0
+
+    const place = (p: Plane) => {
+      p.el.style.transform = `translate(${p.x - SIZE / 2}px, ${p.y - SIZE / 2}px) rotate(${p.angle.toFixed(1)}deg) scale(${p.scale})`
+    }
 
     const build = () => {
-      const cols = Math.ceil(window.innerWidth / SPACING) + 2
-      // An even number of rows keeps the staggered rows lined up when the field wraps.
-      const rows = 2 * Math.ceil((window.innerHeight / SPACING + 2) / 2)
-      width = cols * SPACING
-      height = rows * SPACING
-      svg.replaceChildren()
+      const cols = Math.ceil(window.innerWidth / SPACING) + 1
+      const rows = Math.ceil(window.innerHeight / SPACING) + 1
+      field.replaceChildren()
       planes = []
       for (let j = 0; j < rows; j++) {
         for (let i = 0; i < cols; i++) {
-          const el = document.createElementNS(SVG_NS, 'g')
+          const el = document.createElement('div')
           el.innerHTML = PLANE
-          svg.appendChild(el)
-          planes.push({
+          el.style.cssText = `position:absolute;left:0;top:0;width:${SIZE}px;height:${SIZE}px;will-change:transform`
+          field.appendChild(el)
+          const plane = {
             el,
             x: i * SPACING + (j % 2) * (SPACING / 2) + (noise(i, j, 1) - 0.5) * 50,
-            y: j * SPACING + (noise(i, j, 2) - 0.5) * 50,
+            y: j * SPACING + SPACING / 3 + (noise(i, j, 2) - 0.5) * 50,
             scale: 0.8 + noise(i, j, 3) * 0.45,
-            phase: noise(i, j, 4) * Math.PI * 2,
             angle: HEADING,
-          })
+            target: HEADING,
+          }
+          place(plane)
+          planes.push(plane)
         }
       }
+      aim()
     }
 
-    const wrap = (v: number, size: number) => ((v % size) + size) % size
-
-    let frame = 0
-    let last = performance.now()
-    let travelled = 0
-    const draw = (now: number) => {
-      const dt = Math.min(now - last, 100) / 1000
-      last = now
-      if (!still) travelled += SPEED * dt
-      const shift = travelled / Math.SQRT2
-      const ease = 1 - Math.exp(-dt * 3)
+    // Where each plane wants to point, given the pointer.
+    const aim = () => {
       for (const p of planes) {
-        const x = wrap(p.x + shift, width) - SPACING
-        const y = wrap(p.y - shift, height) - SPACING
-        let target = HEADING + (still ? 0 : Math.sin(now / 1400 + p.phase) * 4)
-        if (pointer.active) {
-          const dx = pointer.x - x
-          const dy = pointer.y - y
+        p.target = HEADING
+        if (pointer) {
+          const dx = pointer.x - p.x
+          const dy = pointer.y - p.y
           const towards = (Math.atan2(dy, dx) * 180) / Math.PI
           const pull = Math.exp(-Math.hypot(dx, dy) / REACH)
-          target += Math.max(-MAX_TURN, Math.min(MAX_TURN, angleDiff(towards, HEADING))) * pull
+          p.target += Math.max(-MAX_TURN, Math.min(MAX_TURN, angleDiff(towards, HEADING))) * pull
         }
-        p.angle += angleDiff(target, p.angle) * (still ? 1 : ease)
-        p.el.setAttribute(
-          'transform',
-          `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${p.angle.toFixed(1)}) scale(${p.scale.toFixed(2)})`,
-        )
       }
-      if (!still) frame = requestAnimationFrame(draw)
     }
 
+    // Ease every plane towards its target; stop the loop once they have all settled.
+    const turn = (now: number) => {
+      const dt = Math.min(now - (last || now), 100) / 1000
+      last = now
+      const ease = instant ? 1 : 1 - Math.exp(-dt * 6)
+      let moving = false
+      for (const p of planes) {
+        const gap = angleDiff(p.target, p.angle)
+        if (Math.abs(gap) < 0.2) continue
+        p.angle += gap * ease
+        place(p)
+        moving = true
+      }
+      frame = moving ? requestAnimationFrame(turn) : 0
+      if (!moving) last = 0
+    }
+
+    const start = () => {
+      if (!frame) frame = requestAnimationFrame(turn)
+    }
+
+    let pending = false
     const onPointer = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return
-      pointer.x = e.clientX
-      pointer.y = e.clientY
-      pointer.active = true
-      if (still) draw(performance.now())
+      pointer = { x: e.clientX, y: e.clientY }
+      // Aim at most once per frame, however fast the mouse events arrive.
+      if (pending) return
+      pending = true
+      requestAnimationFrame(() => {
+        pending = false
+        aim()
+        start()
+      })
     }
     const onLeave = () => {
-      pointer.active = false
-    }
-    const onResize = () => {
-      build()
-      if (still) draw(performance.now())
+      pointer = null
+      aim()
+      start()
     }
 
     build()
-    frame = requestAnimationFrame(draw)
     window.addEventListener('pointermove', onPointer, { passive: true })
     document.documentElement.addEventListener('pointerleave', onLeave)
-    window.addEventListener('resize', onResize)
+    window.addEventListener('resize', build)
     return () => {
       cancelAnimationFrame(frame)
       window.removeEventListener('pointermove', onPointer)
       document.documentElement.removeEventListener('pointerleave', onLeave)
-      window.removeEventListener('resize', onResize)
+      window.removeEventListener('resize', build)
     }
   }, [])
 
   return (
-    <svg
-      ref={svgRef}
+    <div
+      ref={fieldRef}
       aria-hidden="true"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        width: '100%',
-        height: '100%',
-        zIndex: 0,
-        pointerEvents: 'none',
-        opacity: 0.32,
-        stroke: STROKE,
-        strokeWidth: 1.4,
-        strokeLinejoin: 'round',
-        strokeLinecap: 'round',
-      }}
+      style={{ position: 'fixed', inset: 0, overflow: 'hidden', zIndex: 0, pointerEvents: 'none', opacity: 0.32 }}
     />
   )
 }
