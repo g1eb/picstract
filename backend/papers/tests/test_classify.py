@@ -1,5 +1,4 @@
 from decimal import Decimal
-from types import SimpleNamespace
 from unittest import mock
 
 import anthropic
@@ -11,6 +10,7 @@ from papers.models import Job, Paper
 from papers.tasks import process_job
 from papers.tei import parse_tei
 
+from . import fake_claude
 from .tei_factory import make_tei
 
 ACCEPT = {
@@ -21,11 +21,7 @@ ACCEPT = {
 
 def model_response(classification: dict | None = None, stop_reason="end_turn"):
     parsed = Classification(**classification) if classification else None
-    return SimpleNamespace(
-        stop_reason=stop_reason, parsed_output=parsed, stop_details=None, _request_id="req_1",
-        usage=SimpleNamespace(input_tokens=3000, output_tokens=400,
-                              cache_creation_input_tokens=0, cache_read_input_tokens=0),
-    )
+    return fake_claude.response(parsed, stop_reason=stop_reason)
 
 
 class OutlineTests(TestCase):
@@ -53,9 +49,8 @@ class ClassificationStageTests(TestCase):
             status=Job.Status.CLASSIFYING, extracted=parse_tei(make_tei()).to_dict(),
         )
 
-    def run_job(self, job: Job, **parse_mock) -> Job:
-        client = mock.Mock()
-        client.messages.parse = mock.Mock(**parse_mock)
+    def run_job(self, job: Job, return_value=None, side_effect=None) -> Job:
+        client = fake_claude.client(returns=return_value, raises=side_effect)
         with mock.patch("papers.llm.get_client", return_value=client):
             process_job.apply(args=[str(job.id)])
         job.refresh_from_db()
@@ -69,7 +64,7 @@ class ClassificationStageTests(TestCase):
         self.assertEqual(job.paper.field, "Neuroscience")
         self.assertEqual(job.classification["article_type"], "primary_research")
         self.assertEqual(job.cost_usd, Decimal("0.000500"))  # 3000 in + 400 out on Haiku
-        self.assertEqual(self.client_mock.messages.parse.call_args.kwargs["model"], "claude-haiku-5-5")
+        self.assertEqual(self.client_mock.messages.stream.call_args.kwargs["model"], "claude-haiku-5-5")
 
     def test_unsuitable_documents_are_rejected_with_the_models_reason(self):
         cases = {
@@ -106,8 +101,7 @@ class ClassificationStageTests(TestCase):
     def test_overloaded_api_fails_after_retries(self):
         error = anthropic.APIConnectionError(request=httpx.Request("POST", "https://api.anthropic.com"))
         job = self.make_job()
-        client = mock.Mock()
-        client.messages.parse = mock.Mock(side_effect=error)
+        client = fake_claude.client(raises=error)
         with mock.patch("papers.llm.get_client", return_value=client):
             process_job.apply(args=[str(job.id)], retries=3)
         job.refresh_from_db()

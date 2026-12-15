@@ -53,7 +53,7 @@ def cost_of(model: str, usage) -> Decimal:
 
 
 def parse(*, model: str, output_format, on_cost: Callable[[Decimal], None], **kwargs):
-    """messages.parse() mapped onto the pipeline's retry / reject / fail split.
+    """Structured messages.stream() call mapped onto the pipeline's retry / reject / fail split.
 
     `on_cost` is called with the dollar cost of every billed response, before any error is
     raised, so spend is recorded even when the answer turns out to be unusable.
@@ -61,7 +61,9 @@ def parse(*, model: str, output_format, on_cost: Callable[[Decimal], None], **kw
     if model not in PRICES:
         raise LLMError(f"No price configured for model {model!r}")
     try:
-        response = get_client().messages.parse(model=model, output_format=output_format, **kwargs)
+        # Streamed so long, high-effort answers don't hit the SDK's non-streaming time limit.
+        with get_client().messages.stream(model=model, output_format=output_format, **kwargs) as stream:
+            response = stream.get_final_message()
     except (anthropic.RateLimitError, anthropic.APIConnectionError, anthropic.InternalServerError) as exc:
         raise LLMUnavailable(str(exc)) from exc
     except anthropic.APIStatusError as exc:

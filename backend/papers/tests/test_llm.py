@@ -8,6 +8,8 @@ from django.test import SimpleTestCase
 
 from papers import llm
 
+from . import fake_claude
+
 
 def usage(input_tokens=0, output_tokens=0, cache_write=0, cache_read=0):
     return SimpleNamespace(
@@ -47,10 +49,9 @@ class CostTests(SimpleTestCase):
 
 
 class ParseTests(SimpleTestCase):
-    def call(self, **mock_kwargs):
+    def call(self, return_value=None, side_effect=None):
         charged = []
-        client = mock.Mock()
-        client.messages.parse = mock.Mock(**mock_kwargs)
+        client = fake_claude.client(returns=return_value, raises=side_effect)
         with mock.patch("papers.llm.get_client", return_value=client):
             try:
                 return llm.parse(model="claude-haiku-5-5", output_format=dict, on_cost=charged.append), charged
