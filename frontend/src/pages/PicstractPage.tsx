@@ -14,12 +14,13 @@ import {
 } from '@mui/material'
 import OpenInNew from '@mui/icons-material/OpenInNew'
 import ContentCopy from '@mui/icons-material/ContentCopy'
+import School from '@mui/icons-material/School'
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import { ApiError, getPaper, type Paper as PaperData } from '../api.ts'
 import ComicStrip from '../components/ComicStrip.tsx'
 import PanelExplanation from '../components/PanelExplanation.tsx'
-import { formatAuthors, formatNumber } from '../format.tsx'
+import { formatAuthors, formatNumber, scholarUrl } from '../format.tsx'
 
 gsap.registerPlugin(useGSAP)
 
@@ -116,6 +117,15 @@ function PaperView({ paper }: { paper: PaperData }) {
               Read the original paper
             </Button>
           )}
+          <Button
+            variant="outlined"
+            href={scholarUrl(paper.title, paper.authors, paper.year)}
+            target="_blank"
+            rel="noopener"
+            startIcon={<School />}
+          >
+            Google Scholar
+          </Button>
           {paper.bibtex && (
             <Button variant="outlined" onClick={copyBibtex} startIcon={<ContentCopy />}>
               Copy BibTeX

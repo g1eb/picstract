@@ -24,3 +24,15 @@ export function formatNumber(value: string): ReactNode {
     </>
   )
 }
+
+/**
+ * A Google Scholar lookup for a paper. Scholar has no API, but its lookup address (the one
+ * publishers use in reference lists) goes straight to the paper when the title, first author
+ * and year single it out, and falls back to a search otherwise.
+ */
+export function scholarUrl(title: string, authors: Author[], year: number | null): string {
+  const params = new URLSearchParams({ title })
+  if (authors[0]?.last) params.set('author', authors[0].last)
+  if (year) params.set('publication_year', String(year))
+  return `https://scholar.google.com/scholar_lookup?${params}`
+}
