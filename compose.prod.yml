@@ -1,0 +1,96 @@
+# Production: everything but nginx runs here. nginx runs on the host, serves the built frontend,
+# the panel drawings and the admin's static files itself, and passes /api/ and /admin/ to `web`.
+#
+#   docker compose -f compose.prod.yml up -d --build
+#
+# Settings come from .env next to this file (see .env.example). Only `web` can be reached from
+# outside its containers, and only from the server itself (127.0.0.1), never from the internet.
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
+x-app: &app
+  build: ./backend
+  image: picstract-app
+  env_file: .env
+  environment:
+    DEBUG: "false"
+    NUM_PROXIES: "1"
+    DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    REDIS_URL: redis://redis:6379/0
+    GROBID_URL: http://grobid:8070
+    MEDIA_ROOT: /data/media
+    STATIC_ROOT: /data/static
+  volumes:
+    - ${PICSTRACT_DATA:-/var/lib/picstract}/media:/data/media
+    - ${PICSTRACT_DATA:-/var/lib/picstract}/static:/data/static
+  restart: unless-stopped
+  logging: *logging
+
+services:
+  web:
+    <<: *app
+    # Database changes and the admin's static files are brought up to date on every start.
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py collectstatic --noinput -v 0 &&
+             exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 90 --access-logfile -"
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8000}:8000"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/papers/')"]
+      interval: 30s
+      start_period: 30s
+      retries: 3
+
+  worker:
+    <<: *app
+    command: celery -A config worker -l info --concurrency 2
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      grobid: { condition: service_healthy }
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+    logging: *logging
+
+  # CRF-only GROBID: no deep-learning models, about 4.5 GB of memory.
+  grobid:
+    image: lfoppiano/grobid:0.9.1-crf
+    ulimits:
+      core: 0
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8070/api/isalive || exit 1"]
+      interval: 15s
+      start_period: 60s
+      retries: 10
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  postgres-data:
