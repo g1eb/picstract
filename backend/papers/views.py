@@ -1,0 +1,101 @@
+import hashlib
+import hmac
+from datetime import timedelta
+
+from django.conf import settings
+from django.core.files.base import ContentFile
+from django.db import transaction
+from django.utils import timezone
+from rest_framework import status
+from rest_framework.generics import RetrieveAPIView
+from rest_framework.parsers import MultiPartParser
+from rest_framework.response import Response
+from rest_framework.throttling import BaseThrottle
+from rest_framework.views import APIView
+
+from .budget import budget_available
+from .models import DocumentHash, Job
+from .serializers import JobSerializer
+from .tasks import process_job
+from .validation import PdfValidationError, validate_pdf
+
+
+def client_hash(request) -> str:
+    """HMAC of the client's IP (honours REST_FRAMEWORK NUM_PROXIES). The raw IP is never stored."""
+    ident = BaseThrottle().get_ident(request) or "unknown"
+    return hmac.new(settings.SECRET_KEY.encode(), ident.encode(), hashlib.sha256).hexdigest()
+
+
+def error(code: str, message: str, http_status: int) -> Response:
+    return Response({"error_code": code, "error_message": message}, status=http_status)
+
+
+class JobCreateView(APIView):
+    """Upload a PDF. Returns an existing Picstract, an existing job, or a newly queued job."""
+
+    parser_classes = [MultiPartParser]
+
+    def post(self, request):
+        file = request.FILES.get("file")
+        if file is None:
+            return error("no_file", "Attach a PDF as the 'file' field.", status.HTTP_400_BAD_REQUEST)
+
+        try:
+            info = validate_pdf(file)
+        except PdfValidationError as exc:
+            code = status.HTTP_413_REQUEST_ENTITY_TOO_LARGE if exc.code == "too_large" else 400
+            return error(exc.code, exc.message, code)
+
+        # 1. Exact file already turned into a Picstract: free.
+        known = DocumentHash.objects.select_related("paper").filter(sha256=info.sha256).first()
+        if known:
+            return Response(
+                {"id": None, "status": Job.Status.DONE, "paper_slug": known.paper.slug},
+                status=status.HTTP_200_OK,
+            )
+
+        # 2. Same file already queued, running or rejected: don't pay for it twice.
+        previous = (
+            Job.objects.filter(sha256=info.sha256).exclude(status=Job.Status.FAILED).order_by("-created_at").first()
+        )
+        if previous:
+            return Response(JobSerializer(previous).data, status=status.HTTP_200_OK)
+
+        # 3. Per-client limit, counting only uploads that create new work.
+        client = client_hash(request)
+        since = timezone.now() - timedelta(days=1)
+        if Job.objects.filter(client_hash=client, created_at__gte=since).count() >= settings.UPLOADS_PER_CLIENT_PER_DAY:
+            return error(
+                "rate_limited",
+                f"You can submit {settings.UPLOADS_PER_CLIENT_PER_DAY} new papers per day. Try again tomorrow.",
+                status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
+        # 4. Global monthly spend cap.
+        if not budget_available():
+            return error(
+                "budget_exhausted",
+                "Picstract has reached its processing limit for this month. Please try again later.",
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        with transaction.atomic():
+            job = Job(
+                sha256=info.sha256,
+                original_filename=file.name[:255],
+                size_bytes=info.size_bytes,
+                page_count=info.page_count,
+                client_hash=client,
+            )
+            job.upload.save(f"{job.id}.pdf", ContentFile(file.read()), save=False)
+            job.save()
+            transaction.on_commit(lambda: process_job.delay(str(job.id)))
+
+        return Response(JobSerializer(job).data, status=status.HTTP_202_ACCEPTED)
+
+
+class JobDetailView(RetrieveAPIView):
+    """Poll the status of an upload."""
+
+    queryset = Job.objects.select_related("paper")
+    serializer_class = JobSerializer
