@@ -25,9 +25,15 @@ class PanelSerializer(serializers.ModelSerializer):
 
 
 class PaperListSerializer(serializers.ModelSerializer):
+    one_liner = serializers.SerializerMethodField()
+    panels = PanelSerializer(many=True, read_only=True)
+
     class Meta:
         model = Paper
-        fields = ["slug", "title", "authors", "year", "venue", "created_at"]
+        fields = ["slug", "title", "authors", "year", "venue", "field", "one_liner", "panels", "created_at"]
+
+    def get_one_liner(self, paper) -> str:
+        return (paper.analysis or {}).get("one_liner", "")
 
 
 class PaperDetailSerializer(serializers.ModelSerializer):

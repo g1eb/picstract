@@ -111,7 +111,7 @@ class GalleryPagination(PageNumberPagination):
 class PaperListView(ListAPIView):
     """The public gallery: finished Picstracts of published (DOI / arXiv) papers only."""
 
-    queryset = Paper.objects.filter(visibility=Paper.Visibility.PUBLIC, is_published=True)
+    queryset = Paper.objects.filter(visibility=Paper.Visibility.PUBLIC, is_published=True).prefetch_related("panels")
     serializer_class = PaperListSerializer
     pagination_class = GalleryPagination
 

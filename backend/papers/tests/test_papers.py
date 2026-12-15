@@ -28,6 +28,15 @@ class PaperListTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual([p["slug"] for p in response.json()["results"]], [public.slug])
 
+    def test_gallery_cards_have_summary_and_panel_images(self):
+        paper = make_paper(doi="10.1000/abc", analysis={"one_liner": "Sleep helps mice remember."})
+        Panel.objects.create(paper=paper, kind="why", order=1, headline="h", caption="c", image="panels/1-why-a.webp")
+
+        card = self.client.get(reverse("paper-list")).json()["results"][0]
+
+        self.assertEqual(card["one_liner"], "Sleep helps mice remember.")
+        self.assertEqual(card["panels"][0]["image"], "/media/panels/1-why-a.webp")
+
 
 class PaperDetailTests(TestCase):
     def test_detail_includes_panels_and_links(self):
