@@ -7,3 +7,4 @@ psycopg[binary]>=3.3,<4
 pypdf[crypto]>=6,<7
 requests>=2.32,<3
 defusedxml>=0.7,<1
+anthropic>=2.21,<3
