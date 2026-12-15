@@ -13,6 +13,12 @@ class JobSerializer(serializers.ModelSerializer):
 
 
 class PanelSerializer(serializers.ModelSerializer):
+    # Site-relative ("/media/panels/..."), so it works behind the Vite proxy and any CDN in front.
+    image = serializers.SerializerMethodField()
+
+    def get_image(self, panel: Panel) -> str | None:
+        return panel.image.url if panel.image else None
+
     class Meta:
         model = Panel
         fields = ["kind", "order", "headline", "caption", "image", "alt_text"]

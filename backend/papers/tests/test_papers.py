@@ -32,12 +32,14 @@ class PaperListTests(TestCase):
 class PaperDetailTests(TestCase):
     def test_detail_includes_panels_and_links(self):
         paper = make_paper(doi="10.1000/abc", arxiv_id="1706.03762")
-        Panel.objects.create(paper=paper, kind="how", order=2, headline="Mazes", caption="They trained mice.")
+        Panel.objects.create(paper=paper, kind="how", order=2, headline="Mazes", caption="They trained mice.",
+                             image="panels/7-how-abc.webp")
         Panel.objects.create(paper=paper, kind="why", order=1, headline="Memory", caption="Why sleep?")
 
         data = self.client.get(reverse("paper-detail", args=[paper.slug])).json()
 
         self.assertEqual([p["kind"] for p in data["panels"]], ["why", "how"])
+        self.assertEqual([p["image"] for p in data["panels"]], [None, "/media/panels/7-how-abc.webp"])
         self.assertEqual(data["doi_url"], "https://doi.org/10.1000/abc")
         self.assertEqual(data["arxiv_url"], "https://arxiv.org/abs/1706.03762")
 
