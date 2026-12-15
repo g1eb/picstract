@@ -113,3 +113,5 @@ GROBID_TIMEOUT = env.int("GROBID_TIMEOUT", default=180)
 
 # Claude models per pipeline stage (ANTHROPIC_API_KEY is read by the SDK from the environment)
 CLASSIFIER_MODEL = env("CLASSIFIER_MODEL", default="claude-haiku-5-5")
+ANALYSIS_MODEL = env("ANALYSIS_MODEL", default="claude-opus-5-5")
+ANALYSIS_EFFORT = env("ANALYSIS_EFFORT", default="high")

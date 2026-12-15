@@ -51,7 +51,8 @@ class ClassificationStageTests(TestCase):
 
     def run_job(self, job: Job, return_value=None, side_effect=None) -> Job:
         client = fake_claude.client(returns=return_value, raises=side_effect)
-        with mock.patch("papers.llm.get_client", return_value=client):
+        with mock.patch("papers.tasks.pipeline.run_analysis"), \
+                mock.patch("papers.llm.get_client", return_value=client):
             process_job.apply(args=[str(job.id)])
         job.refresh_from_db()
         self.client_mock = client

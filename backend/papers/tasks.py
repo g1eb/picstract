@@ -21,7 +21,7 @@ UNAVAILABLE_MESSAGES = {
 def process_job(self, job_id: str) -> None:
     """Run an upload through the pipeline, resuming from the stage the job is in.
 
-    Analysis and illustration stages come next; for now a job stops at ANALYZING.
+    The illustration stage comes next; for now a job stops at ILLUSTRATING.
     """
     job = Job.objects.select_related("paper").filter(pk=job_id).first()
     if job is None or job.is_finished:
@@ -32,6 +32,8 @@ def process_job(self, job_id: str) -> None:
             pipeline.run_parsing(job)
         if job.status == Job.Status.CLASSIFYING:
             pipeline.run_classification(job)
+        if job.status == Job.Status.ANALYZING:
+            pipeline.run_analysis(job)
     except pipeline.StageError as exc:
         pipeline.finish(job, exc.status, exc.code, exc.message)
     except (GrobidUnavailable, LLMUnavailable) as exc:

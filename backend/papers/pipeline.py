@@ -9,11 +9,13 @@ from django.utils import timezone
 from pypdf import PdfReader
 
 from . import grobid, llm
+from .analysis import analysis_request
 from .bibtex import make_bibtex
 from .classify import Classification, classification_request
 from .identifiers import arxiv_year, find_identifiers_in_text, publication_year, title_key
-from .models import DocumentHash, Job, Paper
+from .models import DocumentHash, Job, Panel, Paper
 from .tei import ParsedPaper, parse_tei
+from .verify import PANELS, VerificationFailed, verify
 
 logger = logging.getLogger(__name__)
 
@@ -183,3 +185,41 @@ def run_classification(job: Job) -> None:
     job.status = Job.Status.ANALYZING
     job.save(update_fields=["classification", "status", "updated_at"])
     logger.info("Job %s accepted as %s in %s", job.id, result.article_type.value, result.field)
+
+
+def run_analysis(job: Job) -> None:
+    """Analysis stage: the full paper becomes a verified Why / How / What story and three panels."""
+    result = llm.parse(
+        model=settings.ANALYSIS_MODEL,
+        on_cost=lambda cost: charge(job, cost),
+        **analysis_request(job.extracted, settings.ANALYSIS_EFFORT),
+    )
+    try:
+        data, report = verify(result, job.extracted)
+    except VerificationFailed as exc:
+        logger.warning("Job %s analysis failed verification: %s", job.id, exc)
+        raise StageError(
+            Job.Status.FAILED, "analysis_unverified",
+            "We couldn't check our summary against the paper closely enough to publish it.",
+        ) from exc
+
+    paper = job.paper
+    with transaction.atomic():
+        paper.analysis = {**data, "verification": report.to_dict(), "model": settings.ANALYSIS_MODEL}
+        paper.save(update_fields=["analysis", "updated_at"])
+        for order, kind in enumerate(PANELS, start=1):
+            panel = data[kind]
+            Panel.objects.update_or_create(
+                paper=paper, kind=kind,
+                defaults={
+                    "order": order,
+                    "headline": panel["headline"][:200],
+                    "caption": panel["caption"],
+                    "alt_text": panel["scene"],
+                },
+            )
+        # The full text has served its purpose: illustration works from the panels.
+        job.extracted = {}
+        job.status = Job.Status.ILLUSTRATING
+        job.save(update_fields=["extracted", "status", "updated_at"])
+    logger.info("Job %s analyzed; dropped %s", job.id, report.to_dict())
