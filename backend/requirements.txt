@@ -4,4 +4,4 @@ django-cors-headers>=4.9,<5
 django-environ>=0.14,<1
 celery[redis]>=5.7,<6
 psycopg[binary]>=3.3,<4
-pypdf>=6,<7
+pypdf[crypto]>=6,<7
