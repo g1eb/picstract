@@ -37,9 +37,11 @@ class StageError(Exception):
 
 
 def finish(job: Job, status: str, code: str = "", message: str = "") -> None:
-    """End a job: record the outcome, drop the extracted text and delete the uploaded PDF."""
+    """End a job: record the outcome, then forget the upload: delete the PDF and drop its
+    extracted text and file name."""
     if job.upload:
         job.upload.delete(save=False)
+    job.original_filename = ""
     job.status = status
     job.error_code = code
     job.error_message = message
