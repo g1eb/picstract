@@ -1,0 +1,107 @@
+"""Parse GROBID's TEI XML into the plain structure the rest of the pipeline uses."""
+
+import re
+from dataclasses import asdict, dataclass, field
+
+from defusedxml.ElementTree import fromstring
+
+from .identifiers import normalize_arxiv, normalize_doi
+
+NS = {"tei": "http://www.tei-c.org/ns/1.0"}
+
+
+@dataclass
+class Section:
+    heading: str
+    paragraphs: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Figure:
+    kind: str  # "figure" or "table"
+    label: str
+    caption: str
+
+
+@dataclass
+class ParsedPaper:
+    title: str = ""
+    authors: list[dict] = field(default_factory=list)  # [{"first": ..., "last": ...}]
+    year: int | None = None
+    venue: str = ""
+    doi: str | None = None
+    arxiv_id: str | None = None
+    abstract: str = ""
+    sections: list[Section] = field(default_factory=list)
+    figures: list[Figure] = field(default_factory=list)
+    reference_count: int = 0
+
+    @property
+    def word_count(self) -> int:
+        return sum(len(p.split()) for s in self.sections for p in s.paragraphs)
+
+    @property
+    def headed_section_count(self) -> int:
+        return sum(1 for s in self.sections if s.heading)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def _text(element) -> str:
+    if element is None:
+        return ""
+    return re.sub(r"\s+", " ", "".join(element.itertext())).strip()
+
+
+def parse_tei(xml: str | bytes) -> ParsedPaper:
+    root = fromstring(xml.encode() if isinstance(xml, str) else xml)
+    paper = ParsedPaper()
+
+    header = root.find("tei:teiHeader", NS)
+    if header is not None:
+        paper.title = _text(header.find(".//tei:titleStmt/tei:title", NS))
+
+        bibl = header.find(".//tei:sourceDesc/tei:biblStruct", NS)
+        if bibl is not None:
+            for pers in bibl.findall("tei:analytic/tei:author/tei:persName", NS):
+                first = " ".join(_text(f) for f in pers.findall("tei:forename", NS))
+                last = _text(pers.find("tei:surname", NS))
+                if last:
+                    paper.authors.append({"first": first, "last": last})
+            paper.venue = _text(bibl.find("tei:monogr/tei:title", NS))
+            for idno in bibl.iterfind(".//tei:idno", NS):
+                kind = (idno.get("type") or "").lower()
+                if kind == "doi" and not paper.doi:
+                    paper.doi = normalize_doi(_text(idno))
+                elif kind == "arxiv" and not paper.arxiv_id:
+                    paper.arxiv_id = normalize_arxiv(_text(idno))
+
+        for date in header.iterfind(".//tei:date", NS):
+            match = re.match(r"(\d{4})", date.get("when") or "")
+            if match:
+                paper.year = int(match.group(1))
+                break
+
+        abstract = header.find(".//tei:profileDesc/tei:abstract", NS)
+        if abstract is not None:
+            paper.abstract = " ".join(_text(p) for p in abstract.iterfind(".//tei:p", NS))
+
+    body = root.find("tei:text/tei:body", NS)
+    if body is not None:
+        for div in body.findall("tei:div", NS):
+            paragraphs = [t for t in (_text(p) for p in div.findall("tei:p", NS)) if t]
+            heading = _text(div.find("tei:head", NS))
+            if not heading and paper.sections:
+                paper.sections[-1].paragraphs.extend(paragraphs)  # continues the previous section
+            elif heading or paragraphs:
+                paper.sections.append(Section(heading=heading, paragraphs=paragraphs))
+
+        for fig in body.iter(f"{{{NS['tei']}}}figure"):
+            caption = _text(fig.find("tei:figDesc", NS))
+            if caption:
+                kind = "table" if fig.get("type") == "table" else "figure"
+                paper.figures.append(Figure(kind=kind, label=_text(fig.find("tei:label", NS)), caption=caption))
+
+    paper.reference_count = len(root.findall(".//tei:back//tei:listBibl/tei:biblStruct", NS))
+    return paper

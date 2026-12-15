@@ -1,0 +1,65 @@
+from unittest import mock
+
+import requests
+from django.test import SimpleTestCase
+
+from papers import grobid
+from papers.tei import parse_tei
+
+from .tei_factory import make_tei
+
+
+class ParseTeiTests(SimpleTestCase):
+    def test_metadata(self):
+        paper = parse_tei(make_tei(arxiv="arXiv:2403.00001v2"))
+        self.assertEqual(paper.title, "Sleep Strengthens Spatial Memory in Adult Mice")
+        self.assertEqual(paper.authors[0], {"first": "Ada", "last": "Lovelace"})
+        self.assertEqual(len(paper.authors), 2)
+        self.assertEqual(paper.year, 2024)
+        self.assertEqual(paper.venue, "Journal of Sleep Research")
+        self.assertEqual(paper.doi, "10.1000/sleep.2024.1")
+        self.assertEqual(paper.arxiv_id, "2403.00001")
+        self.assertEqual(paper.abstract, "We show that sleep helps memory.")
+
+    def test_body(self):
+        paper = parse_tei(make_tei())
+        self.assertEqual([s.heading for s in paper.sections], ["Introduction", "Methods", "Results", "Discussion"])
+        self.assertEqual(paper.sections[-1].paragraphs[-1], "A continuation paragraph without a heading.")
+        self.assertGreater(paper.word_count, 1500)
+        self.assertEqual([(f.kind, f.caption) for f in paper.figures], [
+            ("figure", "Maze layout."), ("table", "Recall scores per group."),
+        ])
+        self.assertEqual(paper.reference_count, 5)
+
+    def test_to_dict_is_json_ready(self):
+        data = parse_tei(make_tei()).to_dict()
+        self.assertEqual(data["sections"][0]["heading"], "Introduction")
+
+    def test_rejects_entity_expansion(self):
+        bomb = '<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "aaaa">]><x>&a;</x>'
+        with self.assertRaises(Exception):
+            parse_tei(bomb)
+
+
+class ProcessFulltextTests(SimpleTestCase):
+    def call_with(self, **kwargs):
+        with mock.patch("papers.grobid.requests.post", **kwargs):
+            return grobid.process_fulltext(b"%PDF-")
+
+    def test_success(self):
+        response = mock.Mock(status_code=200, text="<TEI/>")
+        self.assertEqual(self.call_with(return_value=response), "<TEI/>")
+
+    def test_busy_is_retryable(self):
+        for status in (502, 503, 504):
+            with self.assertRaises(grobid.GrobidUnavailable):
+                self.call_with(return_value=mock.Mock(status_code=status))
+
+    def test_connection_error_is_retryable(self):
+        with self.assertRaises(grobid.GrobidUnavailable):
+            self.call_with(side_effect=requests.ConnectionError("down"))
+
+    def test_unprocessable_document(self):
+        for status in (204, 400, 500):
+            with self.assertRaises(grobid.GrobidRejected):
+                self.call_with(return_value=mock.Mock(status_code=status))

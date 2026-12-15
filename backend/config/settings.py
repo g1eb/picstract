@@ -109,3 +109,4 @@ CELERY_TASK_TIME_LIMIT = 15 * 60
 
 # External services
 GROBID_URL = env("GROBID_URL", default="http://localhost:8070")
+GROBID_TIMEOUT = env.int("GROBID_TIMEOUT", default=180)
