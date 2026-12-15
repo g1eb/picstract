@@ -10,6 +10,11 @@ from .tei_factory import make_tei
 
 
 class ParseTeiTests(SimpleTestCase):
+    def test_title_loses_trailing_footnote_marks(self):
+        self.assertEqual(parse_tei(make_tei(title="Hybrid forecasting of geopolitical events †")).title,
+                         "Hybrid forecasting of geopolitical events")
+        self.assertEqual(parse_tei(make_tei(title="Results for COVID-19*")).title, "Results for COVID-19")
+
     def test_metadata(self):
         paper = parse_tei(make_tei(arxiv="arXiv:2403.00001v2"))
         self.assertEqual(paper.title, "Sleep Strengthens Spatial Memory in Adult Mice")

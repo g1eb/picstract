@@ -19,6 +19,9 @@ ORGANIZATION_WORDS = {
     "hospital", "foundation", "academy",
 }
 
+# Footnote marks publishers hang on a title, e.g. "Hybrid forecasting of geopolitical events †".
+FOOTNOTE_MARKS = re.compile(r"[\s†‡§¶*∗⁎]+$")
+
 
 def looks_like_organization(first: str, last: str) -> bool:
     words = re.findall(r"\w+", f"{first} {last}".lower())
@@ -81,7 +84,7 @@ def parse_tei(xml: str | bytes) -> ParsedPaper:
 
     header = root.find("tei:teiHeader", NS)
     if header is not None:
-        paper.title = _text(header.find(".//tei:titleStmt/tei:title", NS))
+        paper.title = FOOTNOTE_MARKS.sub("", _text(header.find(".//tei:titleStmt/tei:title", NS)))
 
         bibl = header.find(".//tei:sourceDesc/tei:biblStruct", NS)
         if bibl is not None:
