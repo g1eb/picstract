@@ -31,13 +31,15 @@ text, never part of a picture, and every quote and number has been checked again
 
 Picstract keeps the cartoons and nothing about the people who make them.
 
-- **No accounts, no tracking, no analytics.** Picstract sets no cookies, and its fonts and scripts
-  come from Picstract itself; the one outside script is Cloudflare's upload check (below).
+- **No accounts, no tracking cookies, no analytics scripts.** Picstract sets no cookies, and its
+  fonts and scripts come from Picstract itself; the one outside script is Cloudflare's upload
+  check (below). Our visitor numbers come from the web server's own access logs, the record of
+  requests every web server keeps, and those logs never leave our server.
 - **Your PDF is deleted** as soon as it has been read, and its file name with it. What stays is
   the published Picstract: the paper's public details (title, authors, DOI), the story and the
   drawings, plus a fingerprint of the file so the same paper isn't processed twice.
-- **Your IP address is never stored.** A one-way hash of it enforces the daily upload limit and is
-  erased after 24 hours.
+- **No IP addresses in our database.** A one-way hash of yours enforces the daily upload limit and
+  is erased after 24 hours.
 - **Who else sees the paper:** its text is sent to Anthropic's Claude API, which writes and draws
   the story. The upload check is Cloudflare Turnstile, which sees your IP address to tell people
   from bots.
