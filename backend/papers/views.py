@@ -7,15 +7,16 @@ from django.core.files.base import ContentFile
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
-from rest_framework.generics import RetrieveAPIView
+from rest_framework.generics import ListAPIView, RetrieveAPIView
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.throttling import BaseThrottle
 from rest_framework.views import APIView
 
 from .budget import budget_available
-from .models import DocumentHash, Job
-from .serializers import JobSerializer
+from .models import DocumentHash, Job, Paper
+from .serializers import JobSerializer, PaperDetailSerializer, PaperListSerializer
 from .tasks import process_job
 from .validation import PdfValidationError, validate_pdf
 
@@ -99,3 +100,23 @@ class JobDetailView(RetrieveAPIView):
 
     queryset = Job.objects.select_related("paper")
     serializer_class = JobSerializer
+
+
+class GalleryPagination(PageNumberPagination):
+    page_size = 24
+
+
+class PaperListView(ListAPIView):
+    """The public gallery: finished Picstracts of published (DOI / arXiv) papers only."""
+
+    queryset = Paper.objects.filter(visibility=Paper.Visibility.PUBLIC, is_published=True)
+    serializer_class = PaperListSerializer
+    pagination_class = GalleryPagination
+
+
+class PaperDetailView(RetrieveAPIView):
+    """A single Picstract. Unlisted papers are reachable by their unguessable slug."""
+
+    queryset = Paper.objects.filter(is_published=True).prefetch_related("panels")
+    serializer_class = PaperDetailSerializer
+    lookup_field = "slug"

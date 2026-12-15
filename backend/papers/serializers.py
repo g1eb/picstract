@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Job
+from .models import Job, Panel, Paper
 
 
 class JobSerializer(serializers.ModelSerializer):
@@ -10,3 +10,34 @@ class JobSerializer(serializers.ModelSerializer):
         model = Job
         fields = ["id", "status", "paper_slug", "error_code", "error_message", "created_at"]
         read_only_fields = fields
+
+
+class PanelSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Panel
+        fields = ["kind", "order", "headline", "caption", "image", "alt_text"]
+
+
+class PaperListSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Paper
+        fields = ["slug", "title", "authors", "year", "venue", "created_at"]
+
+
+class PaperDetailSerializer(serializers.ModelSerializer):
+    panels = PanelSerializer(many=True, read_only=True)
+    doi_url = serializers.SerializerMethodField()
+    arxiv_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Paper
+        fields = [
+            "slug", "title", "authors", "year", "venue", "abstract", "doi", "doi_url",
+            "arxiv_id", "arxiv_url", "bibtex", "visibility", "analysis", "panels", "created_at",
+        ]
+
+    def get_doi_url(self, paper):
+        return f"https://doi.org/{paper.doi}" if paper.doi else None
+
+    def get_arxiv_url(self, paper):
+        return f"https://arxiv.org/abs/{paper.arxiv_id}" if paper.arxiv_id else None
