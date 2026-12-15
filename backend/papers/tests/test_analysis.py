@@ -31,8 +31,9 @@ class AnalysisStageTests(TestCase):
             status=Job.Status.ANALYZING, extracted=parse_tei(make_tei()).to_dict(),
         )
 
-    def run_job(self, job: Job, analysis: Analysis) -> Job:
-        self.fake = fake_claude.client(returns=fake_claude.response(analysis, input_tokens=12_000, output_tokens=6000))
+    def run_job(self, job: Job, analysis: Analysis, **response_kwargs) -> Job:
+        response_kwargs = {"input_tokens": 12_000, "output_tokens": 6000, **response_kwargs}
+        self.fake = fake_claude.client(returns=fake_claude.response(analysis, **response_kwargs))
         with mock.patch("papers.llm.get_client", return_value=self.fake):
             process_job.apply(args=[str(job.id)])
         job.refresh_from_db()
@@ -56,13 +57,23 @@ class AnalysisStageTests(TestCase):
 
     def test_request_sends_whole_paper_to_opus_at_high_effort(self):
         self.run_job(self.make_job(), make_analysis())
-        kwargs = self.fake.messages.stream.call_args.kwargs
+        kwargs = self.fake.beta.messages.stream.call_args.kwargs
         self.assertEqual(kwargs["model"], "claude-opus-5-5")
         self.assertEqual(kwargs["output_config"], {"effort": "high"})
+        self.assertEqual(kwargs["fallbacks"], "default")
         self.assertIs(kwargs["output_format"], Analysis)
         content = kwargs["messages"][0]["content"]
         self.assertIn("## Methods", content)
         self.assertIn("## Discussion", content)
+
+    def test_paper_declined_by_opus_is_served_by_the_fallback_model(self):
+        job = self.run_job(self.make_job(), make_analysis(), model="claude-opus-5", iterations=[
+            fake_claude.tokens(12_000, 0, model="claude-opus-5-5"),
+            fake_claude.tokens(12_000, 6000, model="claude-opus-5", type="fallback_message"),
+        ])
+        self.assertEqual(job.status, Job.Status.ILLUSTRATING)
+        self.assertEqual(job.paper.analysis["model"], "claude-opus-5")
+        self.assertEqual(job.cost_usd, Decimal("0.258000"))  # 0.048 declined + 0.06 + 0.15 fallback
 
     def test_unverifiable_analysis_fails_but_is_charged(self):
         bad = make_analysis(how=panel(quote="The mice were taught to fly through a wind tunnel."))

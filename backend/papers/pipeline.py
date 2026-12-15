@@ -173,7 +173,7 @@ def run_classification(job: Job) -> None:
         model=settings.CLASSIFIER_MODEL,
         on_cost=lambda cost: charge(job, cost),
         **classification_request(job.extracted),
-    )
+    ).parsed
     job.classification = result.model_dump(mode="json")
 
     if not result.accepted:
@@ -189,13 +189,14 @@ def run_classification(job: Job) -> None:
 
 def run_analysis(job: Job) -> None:
     """Analysis stage: the full paper becomes a verified Why / How / What story and three panels."""
-    result = llm.parse(
+    response = llm.parse(
         model=settings.ANALYSIS_MODEL,
         on_cost=lambda cost: charge(job, cost),
+        fallbacks=True,
         **analysis_request(job.extracted, settings.ANALYSIS_EFFORT),
     )
     try:
-        data, report = verify(result, job.extracted)
+        data, report = verify(response.parsed, job.extracted)
     except VerificationFailed as exc:
         logger.warning("Job %s analysis failed verification: %s", job.id, exc)
         raise StageError(
@@ -205,7 +206,7 @@ def run_analysis(job: Job) -> None:
 
     paper = job.paper
     with transaction.atomic():
-        paper.analysis = {**data, "verification": report.to_dict(), "model": settings.ANALYSIS_MODEL}
+        paper.analysis = {**data, "verification": report.to_dict(), "model": response.model}
         paper.save(update_fields=["analysis", "updated_at"])
         for order, kind in enumerate(PANELS, start=1):
             panel = data[kind]

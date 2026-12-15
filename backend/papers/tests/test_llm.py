@@ -43,6 +43,20 @@ class CostTests(SimpleTestCase):
         # 0.08 input + 0.02 cache write + 0.002 cache read + 0.16 output
         self.assertEqual(cost, Decimal("0.262000"))
 
+    def test_fallback_attempts_are_each_priced_at_their_model(self):
+        u = usage(input_tokens=1, output_tokens=1)  # top-level covers only the final attempt
+        u.iterations = [
+            fake_claude.tokens(10_000, 0, model="claude-opus-5-5"),  # declined
+            fake_claude.tokens(10_000, 4000, model="claude-opus-5", type="fallback_message"),
+        ]
+        # 0.04 declined input on Opus 5.5 + 0.05 input and 0.10 output on Opus 5
+        self.assertEqual(llm.cost_of("claude-opus-5-5", u), Decimal("0.190000"))
+
+    def test_unpriced_fallback_model_is_charged_at_the_highest_rate(self):
+        u = usage()
+        u.iterations = [fake_claude.tokens(1_000_000, 0, model="claude-opus-9")]
+        self.assertEqual(llm.cost_of("claude-opus-5-5", u), Decimal("5.000000"))
+
     def test_unknown_model(self):
         with self.assertRaises(llm.LLMError):
             llm.cost_of("claude-unknown", usage())
@@ -61,7 +75,8 @@ class ParseTests(SimpleTestCase):
 
     def test_success_charges_and_returns_parsed_output(self):
         result, charged = self.call(return_value=response(input_tokens=1000, output_tokens=100))
-        self.assertEqual(result, "ok")
+        self.assertEqual(result.parsed, "ok")
+        self.assertEqual(result.model, "claude-haiku-5-5")
         self.assertEqual(charged, [Decimal("0.000150")])
 
     def test_refusal_is_charged_then_raised(self):
@@ -84,6 +99,17 @@ class ParseTests(SimpleTestCase):
         ):
             with self.subTest(type(exc).__name__), self.assertRaises(llm.LLMUnavailable):
                 self.call(side_effect=exc)
+
+    def test_fallbacks_use_the_beta_endpoint_with_default_routing(self):
+        client = fake_claude.client(returns=fake_claude.response("ok", model="claude-opus-5"))
+        with mock.patch("papers.llm.get_client", return_value=client):
+            result = llm.parse(model="claude-opus-5-5", output_format=dict, on_cost=lambda c: None,
+                               fallbacks=True, max_tokens=10)
+        kwargs = client.beta.messages.stream.call_args.kwargs
+        self.assertEqual(kwargs["betas"], ["server-side-fallback-2026-07-01"])
+        self.assertEqual(kwargs["fallbacks"], "default")
+        client.messages.stream.assert_not_called()
+        self.assertEqual(result.model, "claude-opus-5")
 
     def test_bad_request_is_not_retryable(self):
         with self.assertRaises(llm.LLMError):
