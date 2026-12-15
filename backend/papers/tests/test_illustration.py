@@ -105,3 +105,26 @@ class DrawingPromptTests(TestCase):
         self.assertIn("Paper: A Paper", request)
         self.assertIn("Headline: H1", request)
         self.assertIn("Scene brief: S1", request)
+
+
+@override_settings(MEDIA_ROOT=MEDIA, DRAWING_MODEL="claude-opus-5-5", DRAWING_EFFORT="high")
+class RedrawCommandTests(TestCase):
+    def test_redraws_a_published_paper_and_records_the_spend(self):
+        job = IllustrationStageTests.make_job(self)
+        with mock.patch("papers.pipeline.llm.parse", side_effect=drawn()):
+            process_job.apply(args=[str(job.id)])
+        paper = Paper.objects.get(pk=job.paper_id)
+        before = {p.kind: p.image.name for p in paper.panels.all()}
+
+        from io import StringIO
+
+        from django.core.management import call_command
+        out = StringIO()
+        with mock.patch("papers.pipeline.llm.parse", side_effect=drawn()) as call:
+            call_command("redraw_panels", paper.slug, stdout=out)
+        self.assertEqual(call.call_count, 1)
+        after = {p.kind: p.image.name for p in paper.panels.all()}
+        self.assertTrue(all(before[k] != after[k] for k in before))
+        self.assertIn("done, $0.4", out.getvalue())
+        redraw = Job.objects.get(client_hash="redraw")
+        self.assertEqual(redraw.status, Job.Status.DONE)

@@ -232,12 +232,13 @@ def run_analysis(job: Job) -> None:
 DRAWING_ATTEMPTS = 2
 
 
-def run_illustration(job: Job) -> None:
+def run_illustration(job: Job, redraw: bool = False) -> None:
     """Illustration stage: Claude draws the three panels together as SVG, then the paper is
     published. All three are drawn in one go so they share characters and setting, and a
-    drawing that fails our SVG checks is drawn again once before the job fails."""
+    drawing that fails our SVG checks is drawn again once before the job fails. `redraw`
+    replaces drawings a paper already has."""
     paper = job.paper
-    if paper.panels.filter(image="").exists():
+    if redraw or paper.panels.filter(image="").exists():
         panels = {panel.kind: panel for panel in paper.panels.all()}
         for attempt in range(1, DRAWING_ATTEMPTS + 1):
             response = llm.parse(
