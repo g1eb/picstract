@@ -44,6 +44,15 @@ class ValidatePdfTests(SimpleTestCase):
     def test_no_text_layer(self):
         self.assert_rejected(make_pdf_bytes(text="x"), "no_text")
 
+    def test_page_pictures_with_a_publisher_stamp(self):
+        # Pages that are pictures, with only a "Downloaded from ..." text line on each of them.
+        stamp = "Downloaded from https://onlinelibrary.wiley.com/doi/10.1002/example. " * 5
+        self.assert_rejected(make_pdf_bytes(pages=3, text="", stamp=stamp), "no_text")
+
+    def test_running_footer_does_not_hide_real_text(self):
+        info = validate_pdf(upload(make_pdf_bytes(pages=3, stamp="Journal of Examples 2023")))
+        self.assertEqual(info.page_count, 3)
+
     @override_settings(MAX_PDF_PAGES=2)
     def test_too_many_pages(self):
         self.assert_rejected(make_pdf_bytes(pages=3), "too_many_pages")

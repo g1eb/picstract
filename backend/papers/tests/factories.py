@@ -12,10 +12,13 @@ LOREM = (
 )
 
 
-def make_pdf_bytes(pages: int = 2, text: str = LOREM * 3) -> bytes:
-    """Return a minimal valid PDF with `pages` pages, each carrying `text` in a text layer."""
-    escaped = text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
-    stream = f"BT /F1 10 Tf 40 750 Td ({escaped}) Tj ET".encode()
+def make_pdf_bytes(pages: int = 2, text: str = LOREM * 3, stamp: str = "") -> bytes:
+    """Return a minimal valid PDF with `pages` pages, each carrying its page number and `text` in
+    a text layer, plus an identical `stamp` line on every page if given."""
+
+    def line(content: str, y: int) -> str:
+        escaped = content.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+        return f"BT /F1 10 Tf 40 {y} Td ({escaped}) Tj ET"
 
     objects: list[bytes] = []
     page_ids = [4 + 2 * i for i in range(pages)]
@@ -23,7 +26,11 @@ def make_pdf_bytes(pages: int = 2, text: str = LOREM * 3) -> bytes:
     kids = " ".join(f"{pid} 0 R" for pid in page_ids)
     objects.append(f"<< /Type /Pages /Kids [{kids}] /Count {pages} >>".encode())
     objects.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
-    for pid in page_ids:
+    for number, pid in enumerate(page_ids, start=1):
+        lines = [line(f"{number}. {text}", 750)] if text else []
+        if stamp:
+            lines.append(line(stamp, 20))
+        stream = "\n".join(lines).encode()
         objects.append(
             f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
             f"/Resources << /Font << /F1 3 0 R >> >> /Contents {pid + 1} 0 R >>".encode()
