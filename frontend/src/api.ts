@@ -122,8 +122,9 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T
 }
 
-export function uploadPaper(file: File): Promise<Job> {
+export function uploadPaper(file: File, turnstileToken: string): Promise<Job> {
   const form = new FormData()
+  form.append('turnstile_token', turnstileToken)
   form.append('file', file)
   return request<Job>('/api/jobs/', { method: 'POST', body: form })
 }

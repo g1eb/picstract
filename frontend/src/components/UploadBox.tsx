@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Alert, Box, Button, LinearProgress, Paper, Stack, Step, StepLabel, Stepper, Typography } from '@mui/material'
 import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined'
 import { ApiError, FINISHED, getJob, uploadPaper, type Job, type JobStatus } from '../api.ts'
+import { loadTurnstile, SITE_KEY, type TurnstileApi } from '../turnstile.ts'
 
 const MAX_UPLOAD_MB = 20
 const POLL_MS = 2000
@@ -21,6 +22,7 @@ function activeStep(status: JobStatus): number {
 
 type State =
   | { kind: 'idle' }
+  | { kind: 'verifying'; file: File } // waiting for the human check before uploading
   | { kind: 'uploading'; name: string }
   | { kind: 'processing'; job: Job }
   | { kind: 'error'; message: string }
@@ -33,6 +35,47 @@ export default function UploadBox() {
   const [state, setState] = useState<State>({ kind: 'idle' })
   const [dragging, setDragging] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  const [token, setToken] = useState<string | null>(null)
+  const [checkFailed, setCheckFailed] = useState(false)
+  const widgetBox = useRef<HTMLDivElement>(null)
+  const widget = useRef<{ api: TurnstileApi; id: string } | null>(null)
+
+  // Cloudflare Turnstile runs invisibly and only shows itself if it needs the visitor to click.
+  useEffect(() => {
+    let cancelled = false
+    loadTurnstile()
+      .then((api) => {
+        if (cancelled || !widgetBox.current) return
+        const id = api.render(widgetBox.current, {
+          sitekey: SITE_KEY,
+          action: 'upload',
+          theme: 'dark',
+          appearance: 'interaction-only',
+          callback: (t) => {
+            setToken(t)
+            setCheckFailed(false)
+          },
+          'expired-callback': () => setToken(null), // Turnstile fetches a fresh one by itself
+          'error-callback': () => {
+            setToken(null)
+            setCheckFailed(true)
+          },
+        })
+        widget.current = { api, id }
+      })
+      .catch(() => !cancelled && setCheckFailed(true))
+    return () => {
+      cancelled = true
+      if (widget.current) widget.current.api.remove(widget.current.id)
+      widget.current = null
+    }
+  }, [])
+
+  // Tokens are single-use: get a new one after every upload attempt.
+  const renewToken = () => {
+    setToken(null)
+    if (widget.current) widget.current.api.reset(widget.current.id)
+  }
 
   const follow = useCallback(
     (job: Job) => {
@@ -87,13 +130,28 @@ export default function UploadBox() {
       setState({ kind: 'error', message: `That PDF is larger than ${MAX_UPLOAD_MB} MB.` })
       return
     }
+    if (!token) {
+      setState({ kind: 'verifying', file })
+      return
+    }
+    send(file, token)
+  }
+
+  const send = async (file: File, turnstileToken: string) => {
     setState({ kind: 'uploading', name: file.name })
+    renewToken()
     try {
-      follow(await uploadPaper(file))
+      follow(await uploadPaper(file, turnstileToken))
     } catch (err) {
       setState({ kind: 'error', message: err instanceof Error ? err.message : 'Upload failed.' })
     }
   }
+
+  // A file dropped before the human check finished is sent as soon as it passes.
+  useEffect(() => {
+    if (state.kind === 'verifying' && token) send(state.file, token)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, token])
 
   const onDrop = (event: DragEvent) => {
     event.preventDefault()
@@ -101,7 +159,7 @@ export default function UploadBox() {
     if (state.kind === 'idle' || state.kind === 'error') submit(event.dataTransfer.files[0])
   }
 
-  const busy = state.kind === 'uploading' || state.kind === 'processing'
+  const busy = state.kind === 'verifying' || state.kind === 'uploading' || state.kind === 'processing'
 
   return (
     <Paper
@@ -135,7 +193,11 @@ export default function UploadBox() {
       {busy ? (
         <Stack spacing={3} sx={{ maxWidth: 720, mx: 'auto' }} aria-live="polite">
           <Typography variant="h6">
-            {state.kind === 'uploading' ? `Uploading ${state.name}…` : 'Creating your Picstract'}
+            {state.kind === 'verifying'
+              ? 'Checking that you’re human…'
+              : state.kind === 'uploading'
+                ? `Uploading ${state.name}…`
+                : 'Creating your Picstract'}
           </Typography>
           <LinearProgress />
           {state.kind === 'processing' && (
@@ -171,8 +233,18 @@ export default function UploadBox() {
           <Button variant="contained" onClick={() => input.current?.click()}>
             Choose a PDF
           </Button>
+          {checkFailed && (
+            <Typography variant="body2" color="warning.main">
+              Our human check couldn’t run. Disable content blockers for this site or try another browser.
+            </Typography>
+          )}
+          <Typography variant="caption" color="text.secondary">
+            Uploads are protected by Cloudflare Turnstile.
+          </Typography>
         </Stack>
       )}
+      {/* Kept mounted in every state so the widget survives; empty unless Cloudflare asks for a click. */}
+      <Box ref={widgetBox} sx={{ display: 'flex', justifyContent: 'center', '&:not(:empty)': { mt: 2 } }} />
     </Paper>
   )
 }
