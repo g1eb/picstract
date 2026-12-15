@@ -20,6 +20,7 @@ import { ApiError, getPaper, type Paper as PaperData } from '../api.ts'
 import FieldChip from '../components/FieldChip.tsx'
 import ComicStrip from '../components/ComicStrip.tsx'
 import PanelExplanation from '../components/PanelExplanation.tsx'
+import ShareButton from '../components/ShareButton.tsx'
 import { formatAuthors, formatNumber, scholarUrl } from '../format.tsx'
 
 gsap.registerPlugin(useGSAP)
@@ -112,7 +113,7 @@ function PaperView({ paper }: { paper: PaperData }) {
             {analysis.one_liner}
           </Typography>
         )}
-        <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: 'wrap' }}>
+        <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
           {originalUrl && (
             <Button variant="contained" href={originalUrl} target="_blank" rel="noopener" endIcon={<OpenInNew />}>
               Read the original paper
@@ -132,6 +133,7 @@ function PaperView({ paper }: { paper: PaperData }) {
               Copy BibTeX
             </Button>
           )}
+          <ShareButton title={paper.title} />
         </Stack>
       </Stack>
 
