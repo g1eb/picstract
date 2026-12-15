@@ -1,0 +1,152 @@
+"""Processing stages for an upload. Each stage either advances the job or finishes it."""
+
+import logging
+
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
+from pypdf import PdfReader
+
+from . import grobid
+from .bibtex import make_bibtex
+from .identifiers import find_identifiers_in_text, title_key
+from .models import DocumentHash, Job, Paper
+from .tei import ParsedPaper, parse_tei
+
+logger = logging.getLogger(__name__)
+
+# What a research article minimally looks like once GROBID has read it.
+MIN_WORDS = 1500
+MIN_HEADED_SECTIONS = 3
+MIN_REFERENCES = 3
+
+
+class StageError(Exception):
+    """Ends the job with a user-facing reason."""
+
+    def __init__(self, status: str, code: str, message: str):
+        super().__init__(message)
+        self.status, self.code, self.message = status, code, message
+
+
+def finish(job: Job, status: str, code: str = "", message: str = "") -> None:
+    """End a job: record the outcome, drop the extracted text and delete the uploaded PDF."""
+    if job.upload:
+        job.upload.delete(save=False)
+    job.status = status
+    job.error_code = code
+    job.error_message = message
+    job.extracted = {}
+    job.finished_at = timezone.now()
+    job.save()
+
+
+def _first_page_text(file) -> str:
+    try:
+        return PdfReader(file, strict=False).pages[0].extract_text() or ""
+    except Exception:  # noqa: BLE001 - fallback only, GROBID already succeeded
+        return ""
+    finally:
+        file.seek(0)
+
+
+def check_structure(parsed: ParsedPaper) -> None:
+    if not parsed.title:
+        problem = "no title was found"
+    elif parsed.word_count < MIN_WORDS:
+        problem = f"it has fewer than {MIN_WORDS} words of body text"
+    elif parsed.headed_section_count < MIN_HEADED_SECTIONS:
+        problem = "it has no recognizable sections"
+    elif parsed.reference_count < MIN_REFERENCES:
+        problem = "it has no reference list"
+    else:
+        return
+    raise StageError(
+        Job.Status.REJECTED, "not_research_article",
+        f"This doesn't look like a full research article: {problem}.",
+    )
+
+
+def find_existing_paper(parsed: ParsedPaper, key: str) -> Paper | None:
+    """Same paper if the DOI or arXiv ID matches, or the title + first author match and no
+    identifiers contradict each other."""
+    query = Q()
+    if parsed.doi:
+        query |= Q(doi=parsed.doi)
+    if parsed.arxiv_id:
+        query |= Q(arxiv_id=parsed.arxiv_id)
+    if key:
+        query |= Q(title_key=key)
+    if not query:
+        return None
+    for candidate in Paper.objects.filter(query):
+        doi_conflict = parsed.doi and candidate.doi and parsed.doi != candidate.doi
+        arxiv_conflict = parsed.arxiv_id and candidate.arxiv_id and parsed.arxiv_id != candidate.arxiv_id
+        if not (doi_conflict or arxiv_conflict):
+            return candidate
+    return None
+
+
+def run_parsing(job: Job) -> None:
+    """GROBID stage: extract, validate structure, deduplicate, create the Paper, delete the PDF."""
+    job.status = Job.Status.PARSING
+    job.save(update_fields=["status", "updated_at"])
+
+    with job.upload.open("rb") as file:
+        tei = grobid.process_fulltext(file)
+        file.seek(0)
+        first_page = _first_page_text(file)
+
+    parsed = parse_tei(tei)
+    if not (parsed.doi and parsed.arxiv_id):
+        doi, arxiv = find_identifiers_in_text(first_page)
+        parsed.doi = parsed.doi or doi
+        parsed.arxiv_id = parsed.arxiv_id or arxiv
+
+    check_structure(parsed)
+
+    first_last = parsed.authors[0]["last"] if parsed.authors else ""
+    key = title_key(parsed.title, first_last)
+
+    with transaction.atomic():
+        paper = find_existing_paper(parsed, key)
+        if paper and paper.is_published:
+            # Another copy of an already finished paper: remember this file too, and we're done.
+            DocumentHash.objects.get_or_create(sha256=job.sha256, defaults={"paper": paper})
+            job.paper = paper
+    if job.paper_id:
+        raise StageError(Job.Status.DONE, "", "")
+
+    with transaction.atomic():
+        paper = find_existing_paper(parsed, key)
+        if paper and paper.jobs.exclude(pk=job.pk).exclude(status__in=Job.FINISHED).exists():
+            raise StageError(
+                Job.Status.FAILED, "in_progress_elsewhere",
+                "Another copy of this paper is being processed right now. Try again in a few minutes.",
+            )
+
+        paper = paper or Paper(title=parsed.title)
+        paper.title = parsed.title
+        paper.authors = parsed.authors
+        paper.year = parsed.year
+        paper.venue = parsed.venue
+        paper.abstract = parsed.abstract
+        paper.doi = paper.doi or parsed.doi
+        paper.arxiv_id = paper.arxiv_id or parsed.arxiv_id
+        paper.title_key = key
+        paper.visibility = Paper.Visibility.PUBLIC if paper.has_identifier else Paper.Visibility.UNLISTED
+        paper.bibtex = make_bibtex(
+            title=paper.title, authors=paper.authors, year=paper.year, venue=paper.venue,
+            doi=paper.doi, arxiv_id=paper.arxiv_id,
+        )
+        paper.save()
+        DocumentHash.objects.get_or_create(sha256=job.sha256, defaults={"paper": paper})
+
+        job.paper = paper
+        job.extracted = parsed.to_dict()
+        job.status = Job.Status.CLASSIFYING
+        job.save()
+
+    # The text we need is extracted: the PDF itself is no longer kept.
+    job.upload.delete(save=True)
+    logger.info("Job %s parsed: %r (%d words)", job.id, paper.title[:60], parsed.word_count)

@@ -28,6 +28,8 @@ class Paper(models.Model):
     venue = models.CharField(max_length=300, blank=True)
     doi = models.CharField(max_length=255, unique=True, null=True, blank=True)  # normalized, lowercase
     arxiv_id = models.CharField(max_length=50, unique=True, null=True, blank=True)  # without version
+    # Normalized title + first author surname, for matching copies that carry no DOI or arXiv ID
+    title_key = models.CharField(max_length=300, blank=True, db_index=True)
     abstract = models.TextField(blank=True)
     bibtex = models.TextField(blank=True)
 
@@ -119,6 +121,9 @@ class Job(models.Model):
     error_code = models.CharField(max_length=50, blank=True)
     error_message = models.TextField(blank=True)
     cost_usd = models.DecimalField(max_digits=8, decimal_places=4, default=0)  # API spend for this job
+    # Sectioned full text from GROBID, input for the analysis stages. Cleared once the job ends,
+    # so we never keep a copy of the paper's text beyond processing.
+    extracted = models.JSONField(default=dict, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
