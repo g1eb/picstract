@@ -8,6 +8,7 @@ from unittest import mock
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from papers import turnstile
 from papers.models import DocumentHash, Job, Paper
 
 from .factories import make_pdf_bytes, upload
@@ -25,9 +26,29 @@ class JobCreateTests(TestCase):
         super().tearDownClass()
         shutil.rmtree(MEDIA, ignore_errors=True)
 
+    def setUp(self):
+        patcher = mock.patch("papers.views.turnstile.verify")
+        self.verify = patcher.start()
+        self.addCleanup(patcher.stop)
+
     def post(self, data: bytes):
         with self.captureOnCommitCallbacks(execute=True):
-            return self.client.post(self.url, {"file": upload(data)})
+            return self.client.post(self.url, {"file": upload(data), "turnstile_token": "tok"})
+
+    def test_human_check_comes_first(self, delay):
+        self.verify.side_effect = turnstile.VerificationFailed("invalid-input-response")
+        response = self.post(make_pdf_bytes())
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()["error_code"], "verification_failed")
+        self.assertFalse(Job.objects.exists())
+        self.assertEqual(self.verify.call_args.args, ("tok", "127.0.0.1"))
+
+    def test_unreachable_human_check_refuses_upload(self, delay):
+        self.verify.side_effect = turnstile.VerificationUnavailable("down")
+        response = self.post(make_pdf_bytes())
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["error_code"], "verification_unavailable")
+        self.assertFalse(Job.objects.exists())
 
     def test_new_upload_is_queued(self, delay):
         data = make_pdf_bytes()

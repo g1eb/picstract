@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import environ
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -116,6 +117,15 @@ GROBID_TIMEOUT = env.int("GROBID_TIMEOUT", default=180)
 CLASSIFIER_MODEL = env("CLASSIFIER_MODEL", default="claude-haiku-5-5")
 ANALYSIS_MODEL = env("ANALYSIS_MODEL", default="claude-opus-5-5")
 ANALYSIS_EFFORT = env("ANALYSIS_EFFORT", default="high")
+
+# Cloudflare Turnstile on uploads. In development the default is Cloudflare's always-pass test secret;
+# in production the variable is required.
+TURNSTILE_TEST_SECRET_KEY = "1x0000000000000000000000000000000AA"
+TURNSTILE_SECRET_KEY = env("TURNSTILE_SECRET_KEY", default="")
+if not TURNSTILE_SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured("Set TURNSTILE_SECRET_KEY: uploads must be protected in production.")
+    TURNSTILE_SECRET_KEY = TURNSTILE_TEST_SECRET_KEY
 
 # Panel illustrations (Recraft)
 RECRAFT_API_KEY = env("RECRAFT_API_KEY", default="")

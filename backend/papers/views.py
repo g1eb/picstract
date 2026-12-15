@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import BaseThrottle
 from rest_framework.views import APIView
 
+from . import turnstile
 from .budget import budget_available
 from .models import DocumentHash, Job, Paper
 from .serializers import JobSerializer, PaperDetailSerializer, PaperListSerializer
@@ -37,6 +38,16 @@ class JobCreateView(APIView):
     parser_classes = [MultiPartParser]
 
     def post(self, request):
+        # 0. Human check first, so scripted uploads cost us nothing beyond receiving the request.
+        try:
+            turnstile.verify(request.data.get("turnstile_token"), BaseThrottle().get_ident(request))
+        except turnstile.VerificationFailed:
+            return error("verification_failed", "We couldn't confirm you're human. Please try again.",
+                         status.HTTP_403_FORBIDDEN)
+        except turnstile.VerificationUnavailable:
+            return error("verification_unavailable", "Uploads are briefly unavailable. Please try again shortly.",
+                         status.HTTP_503_SERVICE_UNAVAILABLE)
+
         file = request.FILES.get("file")
         if file is None:
             return error("no_file", "Attach a PDF as the 'file' field.", status.HTTP_400_BAD_REQUEST)
