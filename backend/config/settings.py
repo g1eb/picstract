@@ -27,6 +27,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "rest_framework",
     "core",
+    "papers",
 ]
 
 MIDDLEWARE = [
@@ -79,8 +80,13 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# Uploads: keep in line with nginx client_max_body_size
+# Uploads: keep MAX_UPLOAD_MB in line with nginx client_max_body_size
 MAX_UPLOAD_MB = env.int("MAX_UPLOAD_MB", default=20)
+MAX_PDF_PAGES = env.int("MAX_PDF_PAGES", default=60)
+UPLOADS_PER_CLIENT_PER_DAY = env.int("UPLOADS_PER_CLIENT_PER_DAY", default=3)
+
+# Hard stop on API spend: new jobs are refused once this month's spend reaches the cap
+MONTHLY_BUDGET_USD = env.float("MONTHLY_BUDGET_USD", default=500.0)
 DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_UPLOAD_MB * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
 
