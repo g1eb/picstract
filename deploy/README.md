@@ -101,10 +101,11 @@ The first start downloads GROBID (about 2 GB) and takes a few minutes. Wait unti
 says `healthy`, or `running` for the worker. Then:
 
 ```bash
-curl -s http://127.0.0.1:8000/api/papers/
+curl -s -H "Host: picstract.com" http://127.0.0.1:8000/api/papers/
 ```
 
-prints `{"count":0,...}`. Make an admin login for `/admin/`:
+prints `{"count":0,...}`. The `Host` header matters: Django answers only to the names in
+`ALLOWED_HOSTS`. Make an admin login for `/admin/`:
 
 ```bash
 docker compose -f compose.prod.yml exec web python manage.py createsuperuser
