@@ -1,0 +1,45 @@
+from django.test import SimpleTestCase
+
+from papers.identifiers import find_identifiers_in_text, normalize_arxiv, normalize_doi, title_key
+
+
+class NormalizeDoiTests(SimpleTestCase):
+    def test_variants(self):
+        for raw in ["10.1000/ABC.123", "https://doi.org/10.1000/abc.123", "doi:10.1000/abc.123.", " 10.1000/abc.123) "]:
+            self.assertEqual(normalize_doi(raw), "10.1000/abc.123", raw)
+
+    def test_invalid(self):
+        self.assertIsNone(normalize_doi(None))
+        self.assertIsNone(normalize_doi("not a doi"))
+
+
+class NormalizeArxivTests(SimpleTestCase):
+    def test_variants(self):
+        for raw in ["arXiv:1706.03762v7", "1706.03762", "arxiv 1706.03762v1", "ARXIV:1706.03762"]:
+            self.assertEqual(normalize_arxiv(raw), "1706.03762", raw)
+
+    def test_invalid(self):
+        self.assertIsNone(normalize_arxiv("hep-th/9901001x"))
+        self.assertIsNone(normalize_arxiv(""))
+
+
+class FindIdentifiersTests(SimpleTestCase):
+    def test_finds_arxiv_stamp_and_single_doi(self):
+        text = "arXiv:2401.01234v2 [cs.LG] 3 Jan 2024 ... https://doi.org/10.1145/12345.678"
+        self.assertEqual(find_identifiers_in_text(text), ("10.1145/12345.678", "2401.01234"))
+
+    def test_ambiguous_dois_are_ignored(self):
+        text = "see 10.1000/one and 10.1000/two"
+        self.assertEqual(find_identifiers_in_text(text), (None, None))
+
+
+class TitleKeyTests(SimpleTestCase):
+    def test_ignores_case_accents_and_punctuation(self):
+        self.assertEqual(
+            title_key("Attention Is All You Need!", "Vaswani"),
+            title_key("attention is all you need", "VASWANI"),
+        )
+        self.assertEqual(title_key("Études sur la mémoire du sommeil", "Ré"), "etudessurlamemoiredusommeil:re")
+
+    def test_short_titles_have_no_key(self):
+        self.assertEqual(title_key("Results", "Smith"), "")
