@@ -1,0 +1,178 @@
+import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Alert, Box, Button, LinearProgress, Paper, Stack, Step, StepLabel, Stepper, Typography } from '@mui/material'
+import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined'
+import { ApiError, FINISHED, getJob, uploadPaper, type Job, type JobStatus } from '../api.ts'
+
+const MAX_UPLOAD_MB = 20
+const POLL_MS = 2000
+
+const STEPS: { label: string; statuses: JobStatus[] }[] = [
+  { label: 'Reading the PDF', statuses: ['queued', 'parsing'] },
+  { label: 'Checking it is a research article', statuses: ['classifying'] },
+  { label: 'Reading the whole paper', statuses: ['analyzing', 'verifying'] },
+  { label: 'Drawing the panels', statuses: ['illustrating'] },
+]
+
+function activeStep(status: JobStatus): number {
+  if (status === 'done') return STEPS.length
+  return Math.max(0, STEPS.findIndex((s) => s.statuses.includes(status)))
+}
+
+type State =
+  | { kind: 'idle' }
+  | { kind: 'uploading'; name: string }
+  | { kind: 'processing'; job: Job }
+  | { kind: 'error'; message: string }
+
+/** Drag-and-drop upload that follows the job until its Picstract is ready. */
+export default function UploadBox() {
+  const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const jobId = params.get('job')
+  const [state, setState] = useState<State>({ kind: 'idle' })
+  const [dragging, setDragging] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+
+  const follow = useCallback(
+    (job: Job) => {
+      if (job.status === 'done' && job.paper_slug) {
+        navigate(`/p/${job.paper_slug}`)
+      } else if (job.status === 'rejected' || job.status === 'failed') {
+        setState({ kind: 'error', message: job.error_message || 'We could not create a Picstract for this paper.' })
+        setParams({}, { replace: true })
+      } else {
+        setState({ kind: 'processing', job })
+        if (job.id && job.id !== jobId) setParams({ job: job.id }, { replace: true })
+      }
+    },
+    [jobId, navigate, setParams],
+  )
+
+  // Poll the job named in the URL, so a refresh keeps following it.
+  useEffect(() => {
+    if (!jobId) return
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout>
+    const poll = async () => {
+      try {
+        const job = await getJob(jobId)
+        if (cancelled) return
+        follow(job)
+        if (!FINISHED.includes(job.status)) timer = setTimeout(poll, POLL_MS)
+      } catch (err) {
+        if (cancelled) return
+        if (err instanceof ApiError && err.status === 404) {
+          setState({ kind: 'idle' })
+          setParams({}, { replace: true })
+        } else {
+          timer = setTimeout(poll, POLL_MS * 2) // transient: keep trying
+        }
+      }
+    }
+    poll()
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [jobId, follow, setParams])
+
+  const submit = async (file: File | undefined) => {
+    if (!file) return
+    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+      setState({ kind: 'error', message: 'Please choose a PDF file.' })
+      return
+    }
+    if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
+      setState({ kind: 'error', message: `That PDF is larger than ${MAX_UPLOAD_MB} MB.` })
+      return
+    }
+    setState({ kind: 'uploading', name: file.name })
+    try {
+      follow(await uploadPaper(file))
+    } catch (err) {
+      setState({ kind: 'error', message: err instanceof Error ? err.message : 'Upload failed.' })
+    }
+  }
+
+  const onDrop = (event: DragEvent) => {
+    event.preventDefault()
+    setDragging(false)
+    if (state.kind === 'idle' || state.kind === 'error') submit(event.dataTransfer.files[0])
+  }
+
+  const busy = state.kind === 'uploading' || state.kind === 'processing'
+
+  return (
+    <Paper
+      onDragOver={(e) => {
+        e.preventDefault()
+        if (!busy) setDragging(true)
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={onDrop}
+      sx={{
+        p: { xs: 3, sm: 6 },
+        textAlign: 'center',
+        borderStyle: busy ? 'solid' : 'dashed',
+        borderWidth: 2,
+        borderColor: dragging ? 'primary.main' : 'divider',
+        bgcolor: dragging ? 'action.hover' : 'background.paper',
+        transition: 'border-color 120ms, background-color 120ms',
+      }}
+    >
+      <input
+        ref={input}
+        type="file"
+        accept="application/pdf,.pdf"
+        hidden
+        onChange={(e) => {
+          submit(e.target.files?.[0])
+          e.target.value = ''
+        }}
+      />
+
+      {busy ? (
+        <Stack spacing={3} sx={{ maxWidth: 720, mx: 'auto' }} aria-live="polite">
+          <Typography variant="h6">
+            {state.kind === 'uploading' ? `Uploading ${state.name}…` : 'Creating your Picstract'}
+          </Typography>
+          <LinearProgress />
+          {state.kind === 'processing' && (
+            <>
+              <Stepper activeStep={activeStep(state.job.status)} alternativeLabel>
+                {STEPS.map((step) => (
+                  <Step key={step.label}>
+                    <StepLabel>{step.label}</StepLabel>
+                  </Step>
+                ))}
+              </Stepper>
+              <Typography variant="body2" color="text.secondary">
+                This usually takes two to three minutes. You can leave this page open, or come back to this link
+                later.
+              </Typography>
+            </>
+          )}
+        </Stack>
+      ) : (
+        <Stack spacing={2} sx={{ alignItems: 'center' }}>
+          {state.kind === 'error' && (
+            <Alert severity="warning" sx={{ textAlign: 'left' }}>
+              {state.message}
+            </Alert>
+          )}
+          <UploadFileOutlined sx={{ fontSize: 48, color: 'text.secondary' }} />
+          <Box>
+            <Typography variant="h6">Drop a research PDF here</Typography>
+            <Typography variant="body2" color="text.secondary">
+              Full research articles, up to {MAX_UPLOAD_MB} MB. We delete the PDF once it has been read.
+            </Typography>
+          </Box>
+          <Button variant="contained" onClick={() => input.current?.click()}>
+            Choose a PDF
+          </Button>
+        </Stack>
+      )}
+    </Paper>
+  )
+}
