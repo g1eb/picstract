@@ -16,6 +16,9 @@ def extracted(**tei_kwargs) -> dict:
 
 
 class NormalizeTests(SimpleTestCase):
+    def test_private_use_characters(self):
+        self.assertEqual(normalize("ratio \uf08910:1"), "ratio 10:1")
+
     def test_typography_and_spacing(self):
         self.assertEqual(normalize("“Cas9”  cleaves – DNA ( fast ) ."), '"cas9" cleaves - dna (fast).')
 

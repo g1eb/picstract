@@ -1,6 +1,7 @@
 """Parse GROBID's TEI XML into the plain structure the rest of the pipeline uses."""
 
 import re
+import unicodedata
 from dataclasses import asdict, dataclass, field
 
 from defusedxml.ElementTree import fromstring
@@ -62,10 +63,16 @@ class ParsedPaper:
         return asdict(self)
 
 
+def strip_private_use(text: str) -> str:
+    """Drop private-use code points: PDF fonts use them for thin spaces and symbols, and they
+    make the text unquotable ("42\uf0a0±\uf0a03 μas")."""
+    return "".join(ch for ch in text if unicodedata.category(ch) != "Co")
+
+
 def _text(element) -> str:
     if element is None:
         return ""
-    return re.sub(r"\s+", " ", "".join(element.itertext())).strip()
+    return re.sub(r"\s+", " ", strip_private_use("".join(element.itertext()))).strip()
 
 
 def parse_tei(xml: str | bytes) -> ParsedPaper:

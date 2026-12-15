@@ -5,6 +5,7 @@ import unicodedata
 from dataclasses import asdict, dataclass, field
 
 from .analysis import Analysis, render_paper
+from .tei import strip_private_use
 
 PANELS = ("why", "how", "what")
 NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)*")
@@ -19,7 +20,7 @@ _TRANSLATE = str.maketrans({
 
 
 def normalize(text: str) -> str:
-    text = unicodedata.normalize("NFKC", text).translate(_TRANSLATE).lower()
+    text = strip_private_use(unicodedata.normalize("NFKC", text)).translate(_TRANSLATE).lower()
     text = re.sub(r"\s+", " ", text)
     text = re.sub(r"\s+([,.;:!?)\]])", r"\1", text)
     text = re.sub(r"([(\[])\s+", r"\1", text)

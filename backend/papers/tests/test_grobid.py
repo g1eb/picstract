@@ -43,6 +43,11 @@ class ParseTeiTests(SimpleTestCase):
         self.assertEqual(paper.sections[0].heading, "")
         self.assertTrue(paper.sections[0].paragraphs[0].startswith("Bacteria and archaea."))
 
+    def test_private_use_characters_are_removed(self):
+        tei = make_tei().replace("<p>Sleep deprivation", "<p>A ring of 42\uf0a0\u00b1\uf0a03 \u03bcas. Sleep deprivation", 1)
+        paragraph = parse_tei(tei).sections[0].paragraphs[0]
+        self.assertTrue(paragraph.startswith("A ring of 42\u00b13 \u03bcas."))
+
     def test_to_dict_is_json_ready(self):
         data = parse_tei(make_tei()).to_dict()
         self.assertEqual(data["sections"][0]["heading"], "Introduction")
