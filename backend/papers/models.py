@@ -30,6 +30,7 @@ class Paper(models.Model):
     arxiv_id = models.CharField(max_length=50, unique=True, null=True, blank=True)  # without version
     # Normalized title + first author surname, for matching copies that carry no DOI or arXiv ID
     title_key = models.CharField(max_length=300, blank=True, db_index=True)
+    field = models.CharField(max_length=100, blank=True)  # broad research field, from screening
     abstract = models.TextField(blank=True)
     bibtex = models.TextField(blank=True)
 
@@ -124,6 +125,7 @@ class Job(models.Model):
     # Sectioned full text from GROBID, input for the analysis stages. Cleared once the job ends,
     # so we never keep a copy of the paper's text beyond processing.
     extracted = models.JSONField(default=dict, blank=True)
+    classification = models.JSONField(default=dict, blank=True)  # screening result, kept for review
 
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)

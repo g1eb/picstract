@@ -31,7 +31,10 @@ class ParsingStageTests(TestCase):
     def run_job(self, job: Job, tei: str | None = None, **grobid_mock) -> Job:
         if tei is not None:
             grobid_mock = {"return_value": tei}
-        with mock.patch("papers.pipeline.grobid.process_fulltext", **grobid_mock):
+        with (
+            mock.patch("papers.pipeline.grobid.process_fulltext", **grobid_mock),
+            mock.patch("papers.tasks.pipeline.run_classification"),  # covered in test_classify
+        ):
             process_job.apply(args=[str(job.id)])
         job.refresh_from_db()
         return job

@@ -4,32 +4,48 @@ from celery import shared_task
 
 from . import pipeline
 from .grobid import GrobidRejected, GrobidUnavailable
+from .llm import LLMRefused, LLMUnavailable
 from .models import Job
 
 logger = logging.getLogger(__name__)
 
-GROBID_RETRIES = 3
+MAX_RETRIES = 3
+
+UNAVAILABLE_MESSAGES = {
+    GrobidUnavailable: ("parser_unavailable", "Our PDF reader is busy. Please try again later."),
+    LLMUnavailable: ("ai_unavailable", "Our AI service is busy. Please try again later."),
+}
 
 
-@shared_task(bind=True, max_retries=GROBID_RETRIES)
+@shared_task(bind=True, max_retries=MAX_RETRIES)
 def process_job(self, job_id: str) -> None:
-    """Run an upload through the pipeline. Classification, analysis and illustration come next."""
-    job = Job.objects.filter(pk=job_id).first()
+    """Run an upload through the pipeline, resuming from the stage the job is in.
+
+    Analysis and illustration stages come next; for now a job stops at ANALYZING.
+    """
+    job = Job.objects.select_related("paper").filter(pk=job_id).first()
     if job is None or job.is_finished:
         return
 
     try:
-        pipeline.run_parsing(job)
+        if job.status in (Job.Status.QUEUED, Job.Status.PARSING):
+            pipeline.run_parsing(job)
+        if job.status == Job.Status.CLASSIFYING:
+            pipeline.run_classification(job)
     except pipeline.StageError as exc:
         pipeline.finish(job, exc.status, exc.code, exc.message)
-    except GrobidUnavailable as exc:
-        if self.request.retries < GROBID_RETRIES:
+    except (GrobidUnavailable, LLMUnavailable) as exc:
+        if self.request.retries < MAX_RETRIES:
             raise self.retry(exc=exc, countdown=30 * 2**self.request.retries)
-        pipeline.finish(job, Job.Status.FAILED, "parser_unavailable",
-                        "Our PDF reader is busy. Please try again later.")
+        code, message = UNAVAILABLE_MESSAGES[type(exc)]
+        pipeline.finish(job, Job.Status.FAILED, code, message)
     except GrobidRejected:
         pipeline.finish(job, Job.Status.REJECTED, "unparseable",
                         "We couldn't read the text and structure of this PDF.")
+    except LLMRefused as exc:
+        logger.info("Job %s declined by the model: %s", job_id, exc)
+        pipeline.finish(job, Job.Status.REJECTED, "content_declined",
+                        "We can't create a Picstract for this paper.")
     except Exception:
         logger.exception("Job %s failed", job_id)
         pipeline.finish(job, Job.Status.FAILED, "internal_error", "Something went wrong on our side.")

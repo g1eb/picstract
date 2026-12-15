@@ -2,13 +2,15 @@
 
 import logging
 
+from django.conf import settings
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 from pypdf import PdfReader
 
-from . import grobid
+from . import grobid, llm
 from .bibtex import make_bibtex
+from .classify import Classification, classification_request
 from .identifiers import arxiv_year, find_identifiers_in_text, title_key
 from .models import DocumentHash, Job, Paper
 from .tei import ParsedPaper, parse_tei
@@ -39,6 +41,12 @@ def finish(job: Job, status: str, code: str = "", message: str = "") -> None:
     job.extracted = {}
     job.finished_at = timezone.now()
     job.save()
+
+
+def charge(job: Job, cost) -> None:
+    """Add API spend to the job right away, so the monthly cap sees it even if a stage fails."""
+    Job.objects.filter(pk=job.pk).update(cost_usd=F("cost_usd") + cost)
+    job.cost_usd += cost
 
 
 def _first_page_text(file) -> str:
@@ -155,3 +163,23 @@ def run_parsing(job: Job) -> None:
     # The text we need is extracted: the PDF itself is no longer kept.
     job.upload.delete(save=True)
     logger.info("Job %s parsed: %r (%d words)", job.id, paper.title[:60], parsed.word_count)
+
+
+def run_classification(job: Job) -> None:
+    """Screening stage: a cheap model decides whether the paper is worth the full analysis."""
+    result: Classification = llm.parse(
+        model=settings.CLASSIFIER_MODEL,
+        on_cost=lambda cost: charge(job, cost),
+        **classification_request(job.extracted),
+    )
+    job.classification = result.model_dump(mode="json")
+
+    if not result.accepted:
+        job.save(update_fields=["classification", "updated_at"])
+        raise StageError(Job.Status.REJECTED, "not_suitable", result.reason)
+
+    job.paper.field = result.field[:100]
+    job.paper.save(update_fields=["field", "updated_at"])
+    job.status = Job.Status.ANALYZING
+    job.save(update_fields=["classification", "status", "updated_at"])
+    logger.info("Job %s accepted as %s in %s", job.id, result.article_type.value, result.field)
