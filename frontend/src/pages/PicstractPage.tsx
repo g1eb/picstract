@@ -88,6 +88,7 @@ function PaperView({ paper }: { paper: PaperData }) {
 
   useGSAP(
     () => {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
       gsap.from('.comic-panel', { y: 32, opacity: 0, duration: 0.7, stagger: 0.25, ease: 'power2.out' })
     },
     { scope: container },

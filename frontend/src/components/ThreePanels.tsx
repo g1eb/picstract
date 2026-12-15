@@ -21,6 +21,7 @@ export default function ThreePanels() {
 
   useGSAP(
     () => {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
       gsap.from('.panel', { y: 24, opacity: 0, duration: 0.6, stagger: 0.18, ease: 'power2.out' })
     },
     { scope: container },
