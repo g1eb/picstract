@@ -76,6 +76,7 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -115,3 +116,8 @@ GROBID_TIMEOUT = env.int("GROBID_TIMEOUT", default=180)
 CLASSIFIER_MODEL = env("CLASSIFIER_MODEL", default="claude-haiku-5-5")
 ANALYSIS_MODEL = env("ANALYSIS_MODEL", default="claude-opus-5-5")
 ANALYSIS_EFFORT = env("ANALYSIS_EFFORT", default="high")
+
+# Panel illustrations (Recraft)
+RECRAFT_API_KEY = env("RECRAFT_API_KEY", default="")
+ILLUSTRATION_MODEL = env("ILLUSTRATION_MODEL", default="recraftv4_1_flash_v2")
+ILLUSTRATION_SIZE = env("ILLUSTRATION_SIZE", default="1:1")
