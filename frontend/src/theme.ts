@@ -29,6 +29,9 @@ export const panelColors = {
   what: { fill: '#8fcc6b', edge: '#5fa245' },
 } as const
 
+/** Bright lime for the research-field tag, the one loud color on the page. */
+export const lime = '#c6f432'
+
 export const panelKickers = { why: 'Why?', how: 'How?', what: 'What?' } as const
 
 const display = '"Baloo 2", "Nunito", system-ui, sans-serif'

@@ -4,6 +4,7 @@ import { Alert, Box, Button, Card, CardActionArea, CircularProgress, Stack, Typo
 import { listPapers, type PaperCard } from '../api.ts'
 import { formatAuthors } from '../format.tsx'
 import { ink } from '../theme.ts'
+import FieldChip from '../components/FieldChip.tsx'
 
 export default function GalleryPage() {
   const [papers, setPapers] = useState<PaperCard[]>([])
@@ -99,9 +100,7 @@ function GalleryCard({ paper }: { paper: PaperCard }) {
         </Box>
         <Stack spacing={1} sx={{ p: 2.5, flexGrow: 1 }}>
           {paper.field && (
-            <Typography variant="overline" color="text.secondary" sx={{ lineHeight: 1.2 }}>
-              {paper.field}
-            </Typography>
+            <FieldChip field={paper.field} />
           )}
           <Typography variant="h6" component="h2" sx={{ fontWeight: 700, lineHeight: 1.25 }}>
             {paper.title}

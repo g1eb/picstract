@@ -4,7 +4,6 @@ import {
   Alert,
   Box,
   Button,
-  Chip,
   CircularProgress,
   Divider,
   Paper,
@@ -18,6 +17,7 @@ import School from '@mui/icons-material/School'
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import { ApiError, getPaper, type Paper as PaperData } from '../api.ts'
+import FieldChip from '../components/FieldChip.tsx'
 import ComicStrip from '../components/ComicStrip.tsx'
 import PanelExplanation from '../components/PanelExplanation.tsx'
 import { formatAuthors, formatNumber, scholarUrl } from '../format.tsx'
@@ -101,7 +101,7 @@ function PaperView({ paper }: { paper: PaperData }) {
   return (
     <Stack spacing={6} ref={container}>
       <Stack spacing={2}>
-        {paper.field && <Chip label={paper.field} size="small" variant="outlined" sx={{ alignSelf: 'flex-start' }} />}
+        {paper.field && <FieldChip field={paper.field} />}
         <Typography variant="h3" component="h1" sx={{ fontSize: { xs: '1.9rem', md: '2.6rem' } }}>
           {paper.title}
         </Typography>
