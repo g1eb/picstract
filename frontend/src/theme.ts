@@ -10,7 +10,7 @@ export const ink = {
 
 export const paper = {
   main: '#fff6e0', // header, footer and cards' warm cream
-  body: '#fbefd6', // the page behind the content, a shade deeper so the bands stand apart
+  body: '#fffbf2', // the page behind the content, a shade lighter than the bands for easy reading
   edge: '#ecd9a8',
   line: '#dcc48c',
   highlight: '#ffeec2',

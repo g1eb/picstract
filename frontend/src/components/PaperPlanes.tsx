@@ -13,7 +13,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg'
 
 // A dart seen from above, nose along +x, drawn around its centre.
 const PLANE = `
-  <path d="M15 0 L-12 -10 L-6 0 L-12 10 Z" fill="#fffaf0" />
+  <path d="M15 0 L-12 -10 L-6 0 L-12 10 Z" fill="#fffbf2" />
   <path d="M15 0 L-12 -10 L-6 0 L-12 10 Z M15 0 L-6 0 M-6 0 L-10 4" fill="none" />`
 
 interface Plane {
