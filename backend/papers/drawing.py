@@ -35,8 +35,10 @@ across all three, with the scene changing to show the problem, the method, then 
 House style (cozy, warm, flat cartoon; think a picture book or an indie board game):
 - Canvas: viewBox="0 0 400 400". Fill the whole frame: start with a background (sky, wall, \
 lab, landscape, night) and a ground or floor, so there are no empty corners. One clear focal \
-subject in the middle, big enough to read at 300 pixels wide. A few supporting details, \
-never clutter.
+subject, big enough to read at 300 pixels wide: it should fill at least a third of the \
+frame. A few supporting details, never clutter: two or three characters at most, drawn \
+large, rather than a crowd of tiny ones. Each panel must read in one glance. Keep the top \
+left corner (about 120 by 60) free of anything important: a label sits there.
 - Ink: outline every shape with stroke="#5a4334" stroke-width="3" stroke-linejoin="round" \
 stroke-linecap="round". Small details (dots, highlights, window panes, stripes) may be \
 unoutlined fills. Thin ink lines (stroke-width 1.5 to 2) for creases and small features.
@@ -53,10 +55,15 @@ freehand paths, photorealism, perspective tricks and fine texture.
 "o" mouth, rosy cheek dots, simple body and stubby limbs. Scientists wear lab coats and \
 goggles; you may also give feelings to objects, molecules, cells, planets or machines \
 (add eyes and a smile). Never draw a likeness of a real person. Show emotion through pose \
-and face: puzzled in Why?, busy in How?, delighted in What?
+and face: puzzled in Why?, busy in How?, delighted in What? Keep every character whole \
+inside the frame (no heads or bodies cut by the edge) with short, stubby limbs; never \
+long stick arms.
 - Abstract ideas become concrete, playful metaphors: data as glowing marbles or paper \
 slips, an algorithm as a machine with gears and a conveyor belt, uncertainty as fog, a \
-discovery as a lit lamp or an opened chest. Prefer one strong metaphor per panel.
+discovery as a lit lamp or an opened chest. Prefer one strong metaphor per panel. Make \
+the What? panel show the result itself, matched to its size: a clear win is a trophy and \
+cheering; a modest gain is a small step up, one podium slightly taller than the other; \
+a mixed result shows both sides.
 - Absolutely no text: no letters, words, numbers, digits, equations, labels, signs with \
 writing, logos or speech bubbles with words. Charts may show bars or dots with no values.
 
