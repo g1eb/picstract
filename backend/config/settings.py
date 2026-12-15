@@ -127,7 +127,6 @@ if not TURNSTILE_SECRET_KEY:
         raise ImproperlyConfigured("Set TURNSTILE_SECRET_KEY: uploads must be protected in production.")
     TURNSTILE_SECRET_KEY = TURNSTILE_TEST_SECRET_KEY
 
-# Panel illustrations (Recraft)
-RECRAFT_API_KEY = env("RECRAFT_API_KEY", default="")
-ILLUSTRATION_MODEL = env("ILLUSTRATION_MODEL", default="recraftv4_1_flash_v2")
-ILLUSTRATION_SIZE = env("ILLUSTRATION_SIZE", default="1:1")
+# Panel drawings: Claude writes the three panels as animated SVG
+DRAWING_MODEL = env("DRAWING_MODEL", default="claude-opus-5-5")
+DRAWING_EFFORT = env("DRAWING_EFFORT", default="high")

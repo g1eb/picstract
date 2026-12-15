@@ -9,11 +9,13 @@ from django.db.models import F, Q
 from django.utils import timezone
 from pypdf import PdfReader
 
-from . import grobid, llm, recraft
+from . import grobid, llm
 from .analysis import analysis_request
 from .bibtex import make_bibtex
+from .drawing import drawing_kwargs
 from .classify import Classification, classification_request
 from .identifiers import arxiv_year, find_identifiers_in_text, publication_year, title_key
+from .svg import InvalidSvg, clean_svg
 from .models import DocumentHash, Job, Panel, Paper, make_token
 from .tei import ParsedPaper, parse_tei
 from .verify import PANELS, VerificationFailed, verify
@@ -227,35 +229,41 @@ def run_analysis(job: Job) -> None:
     logger.info("Job %s analyzed; dropped %s", job.id, report.to_dict())
 
 
-ILLUSTRATION_RULES = (
-    "One single scene that fills the whole frame edge to edge, with a colored background; "
-    "not a comic strip, storyboard or grid of small frames. "
-    "Flat vector cartoon illustration: bold simple shapes, clean outlines, flat colors, "
-    "no gradients or photorealism. Absolutely no text, letters, words, numbers, labels, "
-    "logos, signs or speech bubbles anywhere in the image."
-)
-
-
-def illustration_prompt(visual_style: str, scene: str) -> str:
-    return f"{scene}\n\nStyle: {visual_style}\n\n{ILLUSTRATION_RULES}"
+DRAWING_ATTEMPTS = 2
 
 
 def run_illustration(job: Job) -> None:
-    """Illustration stage: draw each panel still missing an image, then publish the paper.
-
-    Panels are saved one at a time, so a retry after a failure only draws what's missing.
-    """
+    """Illustration stage: Claude draws the three panels together as SVG, then the paper is
+    published. All three are drawn in one go so they share characters and setting, and a
+    drawing that fails our SVG checks is drawn again once before the job fails."""
     paper = job.paper
-    visual_style = paper.analysis.get("visual_style", "")
-    for panel in paper.panels.filter(image=""):
-        image = recraft.generate(
-            illustration_prompt(visual_style, panel.alt_text),
-            model=settings.ILLUSTRATION_MODEL,
-            size=settings.ILLUSTRATION_SIZE,
-        )
-        charge(job, image.cost_usd)
-        panel.image.save(f"{paper.pk}-{panel.kind}-{make_token()}.{image.extension}",
-                         ContentFile(image.data))
+    if paper.panels.filter(image="").exists():
+        panels = {panel.kind: panel for panel in paper.panels.all()}
+        for attempt in range(1, DRAWING_ATTEMPTS + 1):
+            response = llm.parse(
+                model=settings.DRAWING_MODEL,
+                on_cost=lambda cost: charge(job, cost),
+                fallbacks=True,
+                **drawing_kwargs(paper.analysis, paper.title, settings.DRAWING_EFFORT),
+            )
+            try:
+                drawings = {kind: clean_svg(getattr(response.parsed, kind)) for kind in panels}
+                break
+            except InvalidSvg as exc:
+                logger.warning("Job %s: drawing attempt %s unusable: %s", job.id, attempt, exc)
+        else:
+            raise StageError(Job.Status.FAILED, "illustration_failed", "We couldn't illustrate this paper.")
+
+        with transaction.atomic():
+            for kind, markup in drawings.items():
+                panel = panels[kind]
+                if panel.image:
+                    panel.image.delete(save=False)
+                panel.image.save(f"{paper.pk}-{kind}-{make_token()}.svg",
+                                 ContentFile(markup.encode()), save=True)
+            paper.analysis = {**paper.analysis, "drawing": {"model": response.model,
+                                                            "cast": response.parsed.cast}}
+            paper.save(update_fields=["analysis", "updated_at"])
 
     with transaction.atomic():
         paper.is_published = True

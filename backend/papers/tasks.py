@@ -6,7 +6,6 @@ from . import pipeline
 from .grobid import GrobidRejected, GrobidUnavailable
 from .llm import LLMRefused, LLMUnavailable
 from .models import Job
-from .recraft import RecraftRefused, RecraftUnavailable
 
 logger = logging.getLogger(__name__)
 
@@ -15,7 +14,6 @@ MAX_RETRIES = 3
 UNAVAILABLE_MESSAGES = {
     GrobidUnavailable: ("parser_unavailable", "Our PDF reader is busy. Please try again later."),
     LLMUnavailable: ("ai_unavailable", "Our AI service is busy. Please try again later."),
-    RecraftUnavailable: ("illustrator_unavailable", "Our illustration service is busy. Please try again later."),
 }
 
 
@@ -37,7 +35,7 @@ def process_job(self, job_id: str) -> None:
             pipeline.run_illustration(job)
     except pipeline.StageError as exc:
         pipeline.finish(job, exc.status, exc.code, exc.message)
-    except (GrobidUnavailable, LLMUnavailable, RecraftUnavailable) as exc:
+    except (GrobidUnavailable, LLMUnavailable) as exc:
         if self.request.retries < MAX_RETRIES:
             raise self.retry(exc=exc, countdown=30 * 2**self.request.retries)
         code, message = UNAVAILABLE_MESSAGES[type(exc)]
@@ -49,10 +47,6 @@ def process_job(self, job_id: str) -> None:
         logger.info("Job %s declined by the model: %s", job_id, exc)
         pipeline.finish(job, Job.Status.REJECTED, "content_declined",
                         "We can't create a Picstract for this paper.")
-    except RecraftRefused:
-        logger.warning("Job %s: illustration prompt declined by Recraft", job_id)
-        pipeline.finish(job, Job.Status.FAILED, "illustration_declined",
-                        "We couldn't illustrate this paper.")
     except Exception:
         logger.exception("Job %s failed", job_id)
         pipeline.finish(job, Job.Status.FAILED, "internal_error", "Something went wrong on our side.")
