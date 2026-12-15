@@ -44,7 +44,7 @@ class PaperDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = Paper
         fields = [
-            "slug", "title", "authors", "year", "venue", "abstract", "doi", "doi_url",
+            "slug", "title", "authors", "year", "venue", "field", "abstract", "doi", "doi_url",
             "arxiv_id", "arxiv_url", "bibtex", "visibility", "analysis", "panels", "created_at",
         ]
 

@@ -1,17 +1,200 @@
-import { Typography } from '@mui/material'
-import { useParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link as RouterLink, useParams } from 'react-router-dom'
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Paper,
+  Snackbar,
+  Stack,
+  Typography,
+} from '@mui/material'
+import OpenInNew from '@mui/icons-material/OpenInNew'
+import ContentCopy from '@mui/icons-material/ContentCopy'
+import { useGSAP } from '@gsap/react'
+import gsap from 'gsap'
+import { ApiError, getPaper, type Paper as PaperData } from '../api.ts'
+import StoryPanel from '../components/StoryPanel.tsx'
+import { formatAuthors, formatNumber } from '../format.tsx'
+
+gsap.registerPlugin(useGSAP)
+
+type State = { kind: 'loading' } | { kind: 'ready'; paper: PaperData } | { kind: 'error'; message: string }
 
 export default function PicstractPage() {
-  const { slug } = useParams()
+  const { slug = '' } = useParams()
+  // Keyed by slug, so moving to another paper starts again from a fresh loading state.
+  return <PaperLoader key={slug} slug={slug} />
+}
+
+function PaperLoader({ slug }: { slug: string }) {
+  const [state, setState] = useState<State>({ kind: 'loading' })
+
+  useEffect(() => {
+    let cancelled = false
+    getPaper(slug)
+      .then((paper) => !cancelled && setState({ kind: 'ready', paper }))
+      .catch((err) => {
+        if (cancelled) return
+        const message =
+          err instanceof ApiError && err.status === 404
+            ? "We couldn't find this Picstract."
+            : 'Something went wrong loading this Picstract.'
+        setState({ kind: 'error', message })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [slug])
+
+  useEffect(() => {
+    if (state.kind === 'ready') document.title = `${state.paper.title} · Picstract`
+    return () => {
+      document.title = 'Picstract'
+    }
+  }, [state])
+
+  if (state.kind === 'loading') {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', py: 10 }}>
+        <CircularProgress />
+      </Box>
+    )
+  }
+  if (state.kind === 'error') {
+    return (
+      <Stack spacing={3} sx={{ alignItems: 'flex-start' }}>
+        <Alert severity="info">{state.message}</Alert>
+        <Button component={RouterLink} to="/" variant="outlined">
+          Back to home
+        </Button>
+      </Stack>
+    )
+  }
+  return <PaperView paper={state.paper} />
+}
+
+function PaperView({ paper }: { paper: PaperData }) {
+  const container = useRef<HTMLDivElement>(null)
+  const [copied, setCopied] = useState(false)
+  const { analysis } = paper
+  const originalUrl = paper.doi_url ?? paper.arxiv_url
+  const meta = [formatAuthors(paper.authors), paper.venue, paper.year].filter(Boolean).join(' · ')
+
+  useGSAP(
+    () => {
+      gsap.from('.story-panel', { y: 32, opacity: 0, duration: 0.7, stagger: 0.25, ease: 'power2.out' })
+    },
+    { scope: container },
+  )
+
+  const copyBibtex = async () => {
+    await navigator.clipboard.writeText(paper.bibtex)
+    setCopied(true)
+  }
 
   return (
-    <>
-      <Typography variant="h3" component="h1" gutterBottom>
-        {slug}
+    <Stack spacing={6} ref={container}>
+      <Stack spacing={2}>
+        {paper.field && <Chip label={paper.field} size="small" variant="outlined" sx={{ alignSelf: 'flex-start' }} />}
+        <Typography variant="h3" component="h1" sx={{ fontSize: { xs: '1.9rem', md: '2.6rem' } }}>
+          {paper.title}
+        </Typography>
+        {meta && <Typography color="text.secondary">{meta}</Typography>}
+        {analysis.one_liner && (
+          <Typography variant="h6" component="p" sx={{ fontWeight: 400, maxWidth: 900 }}>
+            {analysis.one_liner}
+          </Typography>
+        )}
+        <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: 'wrap' }}>
+          {originalUrl && (
+            <Button variant="contained" href={originalUrl} target="_blank" rel="noopener" endIcon={<OpenInNew />}>
+              Read the original paper
+            </Button>
+          )}
+          {paper.bibtex && (
+            <Button variant="outlined" onClick={copyBibtex} startIcon={<ContentCopy />}>
+              Copy BibTeX
+            </Button>
+          )}
+        </Stack>
+      </Stack>
+
+      <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' } }}>
+        {paper.panels.map((panel) => (
+          <StoryPanel key={panel.kind} panel={panel} analysis={analysis[panel.kind]} />
+        ))}
+      </Box>
+
+      {analysis.numbers?.length > 0 && (
+        <Box component="section">
+          <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: 700 }}>
+            Key numbers
+          </Typography>
+          <Box
+            sx={{ display: 'grid', gap: 2, gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))' }}
+          >
+            {analysis.numbers.map((n) => (
+              <Paper key={`${n.value}-${n.label}`} sx={{ p: 2.5 }} title={`“${n.quote}”`}>
+                <Typography variant="h4" component="p" sx={{ fontWeight: 700, lineHeight: 1.1 }}>
+                  {formatNumber(n.value)}
+                </Typography>
+                <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
+                  {n.unit}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {n.label}
+                </Typography>
+              </Paper>
+            ))}
+          </Box>
+        </Box>
+      )}
+
+      {analysis.limitations?.length > 0 && (
+        <Box component="section">
+          <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: 700 }}>
+            Keep in mind
+          </Typography>
+          <Box component="ul" sx={{ pl: 2.5, my: 0, maxWidth: 900 }}>
+            {analysis.limitations.map((item) => (
+              <Typography component="li" key={item} color="text.secondary" sx={{ mb: 1 }}>
+                {item}
+              </Typography>
+            ))}
+          </Box>
+        </Box>
+      )}
+
+      {paper.bibtex && (
+        <Box component="section">
+          <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: 700 }}>
+            Cite the original
+          </Typography>
+          <Paper
+            component="pre"
+            sx={{ p: 2, m: 0, overflowX: 'auto', fontSize: '0.85rem', fontFamily: 'ui-monospace, monospace' }}
+          >
+            {paper.bibtex}
+          </Paper>
+        </Box>
+      )}
+
+      <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 900 }}>
+        This summary and its illustrations were generated by AI from the full text of the paper. Every quote and
+        number was checked against the paper's text, but the illustrations are artistic impressions. Read the original
+        for the full picture.
       </Typography>
-      <Typography color="text.secondary">
-        The three panels, findings, BibTeX and a link to the original publication will appear here.
-      </Typography>
-    </>
+
+      <Snackbar
+        open={copied}
+        autoHideDuration={2500}
+        onClose={() => setCopied(false)}
+        message="BibTeX copied"
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      />
+    </Stack>
   )
 }
