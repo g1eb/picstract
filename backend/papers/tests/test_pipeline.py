@@ -63,6 +63,11 @@ class ParsingStageTests(TestCase):
         self.assertEqual(job.paper.arxiv_id, "2403.01234")
         self.assertEqual(job.paper.visibility, Paper.Visibility.PUBLIC)
 
+    def test_revised_arxiv_version_is_dated_by_first_submission(self):
+        job = self.run_job(self.make_job(), make_tei(doi=None, arxiv="arXiv:1706.03762v7", year="2023-08-02"))
+        self.assertEqual(job.paper.year, 2017)
+        self.assertIn("{lovelace2017sleep,", job.paper.bibtex)
+
     def test_published_duplicate_by_doi_finishes_for_free(self):
         existing = Paper.objects.create(title="Sleep paper", doi="10.1000/sleep.2024.1", is_published=True)
 

@@ -21,6 +21,12 @@ class ParseTeiTests(SimpleTestCase):
         self.assertEqual(paper.arxiv_id, "2403.00001")
         self.assertEqual(paper.abstract, "We show that sleep helps memory.")
 
+    def test_affiliations_misread_as_authors_are_dropped(self):
+        tei = make_tei(authors=(("Ashish", "Vaswani"), ("Google", "Brain"), ("Noam", "Shazeer"),
+                                ("Google", "Research"), ("Ada", "Brainard")))
+        names = [a["last"] for a in parse_tei(tei).authors]
+        self.assertEqual(names, ["Vaswani", "Shazeer", "Brainard"])
+
     def test_body(self):
         paper = parse_tei(make_tei())
         self.assertEqual([s.heading for s in paper.sections], ["Introduction", "Methods", "Results", "Discussion"])

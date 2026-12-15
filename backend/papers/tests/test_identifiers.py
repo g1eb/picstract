@@ -1,6 +1,6 @@
 from django.test import SimpleTestCase
 
-from papers.identifiers import find_identifiers_in_text, normalize_arxiv, normalize_doi, title_key
+from papers.identifiers import arxiv_year, find_identifiers_in_text, normalize_arxiv, normalize_doi, title_key
 
 
 class NormalizeDoiTests(SimpleTestCase):
@@ -43,3 +43,10 @@ class TitleKeyTests(SimpleTestCase):
 
     def test_short_titles_have_no_key(self):
         self.assertEqual(title_key("Results", "Smith"), "")
+
+
+class ArxivYearTests(SimpleTestCase):
+    def test_year_from_id(self):
+        self.assertEqual(arxiv_year("1706.03762"), 2017)
+        self.assertEqual(arxiv_year("2401.01234"), 2024)
+        self.assertIsNone(arxiv_year(None))

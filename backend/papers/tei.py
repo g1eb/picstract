@@ -9,6 +9,20 @@ from .identifiers import normalize_arxiv, normalize_doi
 
 NS = {"tei": "http://www.tei-c.org/ns/1.0"}
 
+# GROBID sometimes reads an affiliation line ("Google Brain") as an author's name.
+ORGANIZATION_WORDS = {
+    "google", "microsoft", "deepmind", "openai", "facebook", "meta", "ibm", "nvidia", "amazon",
+    "research", "brain", "university", "universitat", "universität", "université", "universidad",
+    "institute", "institut", "instituto", "laboratory", "laboratories", "lab", "labs", "inc",
+    "ltd", "corp", "corporation", "department", "dept", "college", "school", "centre", "center",
+    "hospital", "foundation", "academy",
+}
+
+
+def looks_like_organization(first: str, last: str) -> bool:
+    words = re.findall(r"\w+", f"{first} {last}".lower())
+    return any(word in ORGANIZATION_WORDS for word in words)
+
 
 @dataclass
 class Section:
@@ -67,7 +81,7 @@ def parse_tei(xml: str | bytes) -> ParsedPaper:
             for pers in bibl.findall("tei:analytic/tei:author/tei:persName", NS):
                 first = " ".join(_text(f) for f in pers.findall("tei:forename", NS))
                 last = _text(pers.find("tei:surname", NS))
-                if last:
+                if last and not looks_like_organization(first, last):
                     paper.authors.append({"first": first, "last": last})
             paper.venue = _text(bibl.find("tei:monogr/tei:title", NS))
             for idno in bibl.iterfind(".//tei:idno", NS):

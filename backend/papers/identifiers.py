@@ -30,6 +30,13 @@ def normalize_arxiv(value: str | None) -> str | None:
     return match.group(1) if match else None
 
 
+def arxiv_year(arxiv_id: str | None) -> int | None:
+    """Year of first submission, encoded in new-style IDs: '1706.03762' -> 2017."""
+    if not arxiv_id or not ARXIV_BARE_RE.match(arxiv_id):
+        return None
+    return 2000 + int(arxiv_id[:2])
+
+
 def find_identifiers_in_text(text: str) -> tuple[str | None, str | None]:
     """Fallback for identifiers GROBID missed, e.g. the arXiv stamp on page one.
 
