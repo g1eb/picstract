@@ -49,7 +49,7 @@ export default function UploadBox() {
         const id = api.render(widgetBox.current, {
           sitekey: SITE_KEY,
           action: 'upload',
-          theme: 'dark',
+          theme: 'light',
           appearance: 'interaction-only',
           callback: (t) => {
             setToken(t)

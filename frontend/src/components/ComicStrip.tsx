@@ -1,9 +1,7 @@
 import { Box, Typography } from '@mui/material'
 import type { Panel } from '../api.ts'
-import { panelColors, panelKickers } from '../theme.ts'
-
-const INK = '#17130f'
-const PAPER = '#fbf4e4'
+import { ink, panelColors, panelKickers } from '../theme.ts'
+import PanelArt from './PanelArt.tsx'
 
 /** The three panels as one printed comic strip: pictures and a one-line headline each, nothing more. */
 export default function ComicStrip({ panels }: { panels: Panel[] }) {
@@ -14,9 +12,10 @@ export default function ComicStrip({ panels }: { panels: Panel[] }) {
       sx={{
         m: 0,
         p: { xs: 1.5, md: 2 },
-        bgcolor: PAPER,
-        border: `3px solid ${INK}`,
-        borderRadius: 4,
+        bgcolor: '#fff',
+        border: `3px solid ${ink.main}`,
+        borderRadius: 5,
+        boxShadow: `0 6px 0 ${ink.main}`,
         display: 'grid',
         gap: { xs: 1.5, md: 2 },
         gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' },
@@ -38,21 +37,14 @@ function ComicPanel({ panel }: { panel: Panel }) {
         position: 'relative',
         display: 'flex',
         flexDirection: 'column',
-        bgcolor: '#fff',
-        border: `3px solid ${INK}`,
-        borderRadius: 2,
+        bgcolor: '#fff6e0',
+        border: `3px solid ${ink.main}`,
+        borderRadius: 3,
         overflow: 'hidden',
       }}
     >
-      <Box sx={{ aspectRatio: '1 / 1', borderBottom: `3px solid ${INK}` }}>
-        {panel.image && (
-          <Box
-            component="img"
-            src={panel.image}
-            alt={panel.alt_text}
-            sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-          />
-        )}
+      <Box sx={{ aspectRatio: '1 / 1', borderBottom: `3px solid ${ink.main}` }}>
+        <PanelArt panel={panel} />
       </Box>
       <Typography
         component="span"
@@ -60,17 +52,16 @@ function ComicPanel({ panel }: { panel: Panel }) {
           position: 'absolute',
           top: 10,
           left: 10,
-          px: 1.25,
-          py: 0.25,
-          bgcolor: color,
-          color: '#fff',
-          border: `2.5px solid ${INK}`,
-          borderRadius: 1.5,
+          px: 1.5,
+          py: 0.1,
+          bgcolor: color.fill,
+          color: ink.main,
+          border: `2.5px solid ${ink.main}`,
+          borderRadius: 999,
+          fontFamily: '"Baloo 2"',
           fontWeight: 800,
-          fontSize: '0.95rem',
-          letterSpacing: '0.04em',
-          textTransform: 'uppercase',
-          boxShadow: `2px 2px 0 ${INK}`,
+          fontSize: '1.05rem',
+          boxShadow: `0 2px 0 ${ink.main}`,
         }}
       >
         {panelKickers[panel.kind]}
@@ -84,11 +75,12 @@ function ComicPanel({ panel }: { panel: Panel }) {
           justifyContent: 'center',
           textAlign: 'center',
           px: 2,
-          py: 1.75,
-          color: INK,
+          py: 1.5,
+          color: ink.main,
+          fontFamily: '"Baloo 2"',
           fontWeight: 700,
-          fontSize: '1.05rem',
-          lineHeight: 1.3,
+          fontSize: '1.2rem',
+          lineHeight: 1.2,
         }}
       >
         {panel.headline}

@@ -1,6 +1,6 @@
 import { Box, Paper, Stack, Typography } from '@mui/material'
 import type { Panel, PanelAnalysis } from '../api.ts'
-import { panelColors, panelKickers } from '../theme.ts'
+import { ink, panelColors, panelKickers } from '../theme.ts'
 
 interface Props {
   panel: Panel
@@ -14,9 +14,21 @@ export default function PanelExplanation({ panel, analysis }: Props) {
   const evidence = analysis?.evidence ?? []
 
   return (
-    <Paper component="article" sx={{ p: 3, borderTop: 4, borderTopColor: color }}>
+    <Paper component="article" sx={{ p: 3, borderTop: `8px solid ${color.fill}` }}>
       <Stack spacing={1.5}>
-        <Typography variant="overline" sx={{ color, fontWeight: 800, fontSize: '0.9rem', lineHeight: 1 }}>
+        <Typography
+          component="span"
+          sx={{
+            alignSelf: 'flex-start',
+            px: 1.5,
+            bgcolor: color.fill,
+            color: ink.main,
+            borderRadius: 999,
+            fontFamily: '"Baloo 2"',
+            fontWeight: 800,
+            fontSize: '1rem',
+          }}
+        >
           {panelKickers[panel.kind]}
         </Typography>
         <Typography variant="h6" component="h3" sx={{ fontWeight: 700, lineHeight: 1.25 }}>
@@ -36,11 +48,11 @@ export default function PanelExplanation({ panel, analysis }: Props) {
 
         {evidence.length > 0 && (
           <Stack spacing={1.5} sx={{ pt: 1 }}>
-            <Typography variant="caption" sx={{ color, fontWeight: 700, textTransform: 'uppercase' }}>
+            <Typography variant="overline" sx={{ color: ink.faint, lineHeight: 1.5 }}>
               From the paper
             </Typography>
             {evidence.map((e) => (
-              <Box key={e.quote} component="blockquote" sx={{ m: 0, pl: 1.5, borderLeft: 3, borderColor: color }}>
+              <Box key={e.quote} component="blockquote" sx={{ m: 0, pl: 1.5, borderLeft: `4px solid ${color.fill}` }}>
                 <Typography variant="body2" sx={{ fontStyle: 'italic' }}>
                   “{e.quote}”
                 </Typography>

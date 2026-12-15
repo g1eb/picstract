@@ -3,6 +3,7 @@ import { Link as RouterLink } from 'react-router-dom'
 import { Alert, Box, Button, Card, CardActionArea, CircularProgress, Stack, Typography } from '@mui/material'
 import { listPapers, type PaperCard } from '../api.ts'
 import { formatAuthors } from '../format.tsx'
+import { ink } from '../theme.ts'
 
 export default function GalleryPage() {
   const [papers, setPapers] = useState<PaperCard[]>([])
@@ -84,7 +85,7 @@ function GalleryCard({ paper }: { paper: PaperCard }) {
         to={`/p/${paper.slug}`}
         sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'stretch' }}
       >
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2px', bgcolor: 'divider' }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '3px', bgcolor: ink.main, borderBottom: `3px solid ${ink.main}` }}>
           {paper.panels.map((panel) => (
             <Box
               key={panel.kind}
@@ -92,7 +93,7 @@ function GalleryCard({ paper }: { paper: PaperCard }) {
               src={panel.image ?? undefined}
               alt=""
               loading="lazy"
-              sx={{ width: '100%', aspectRatio: '1 / 1', objectFit: 'cover', display: 'block', bgcolor: '#fff' }}
+              sx={{ width: '100%', aspectRatio: '1 / 1', objectFit: 'cover', display: 'block', bgcolor: '#fff6e0' }}
             />
           ))}
         </Box>

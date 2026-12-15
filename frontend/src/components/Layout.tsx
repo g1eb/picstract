@@ -1,29 +1,66 @@
-import { AppBar, Box, Button, Container, Link, Toolbar, Typography } from '@mui/material'
+import { Box, Button, Container, Link, Typography } from '@mui/material'
 import { Link as RouterLink, Outlet } from 'react-router-dom'
+import { ink, panelColors, paper } from '../theme.ts'
+import PaperPlanes from './PaperPlanes.tsx'
+
+const band = { bgcolor: paper.main, position: 'relative', zIndex: 2 } as const
+
+/** Three little comic panels, tilted like a strip pinned to a board. */
+function Logo() {
+  return (
+    <Box component="svg" viewBox="0 0 44 32" aria-hidden="true" sx={{ width: 40, height: 30, flex: 'none' }}>
+      {(['why', 'how', 'what'] as const).map((kind, i) => (
+        <rect
+          key={kind}
+          x={2 + i * 14}
+          y={5}
+          width={12}
+          height={22}
+          rx={3}
+          fill={panelColors[kind].fill}
+          stroke={ink.main}
+          strokeWidth={2.2}
+          transform={`rotate(${[-6, 3, -3][i]} ${8 + i * 14} 16)`}
+        />
+      ))}
+    </Box>
+  )
+}
 
 export default function Layout() {
   return (
-    <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      <AppBar position="static" color="transparent" elevation={0} sx={{ borderBottom: 1, borderColor: 'divider' }}>
-        <Toolbar>
-          <Link component={RouterLink} to="/" underline="none" color="inherit" sx={{ flexGrow: 1 }}>
-            <Typography variant="h6" component="span" sx={{ fontWeight: 700 }}>
+    <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', bgcolor: paper.body }}>
+      <PaperPlanes />
+
+      <Box component="header" sx={{ ...band, borderBottom: `3px solid ${paper.edge}` }}>
+        <Container maxWidth="lg" sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 1.25 }}>
+          <Link
+            component={RouterLink}
+            to="/"
+            underline="none"
+            sx={{ display: 'flex', alignItems: 'center', gap: 1.25, mr: 'auto', color: ink.main }}
+          >
+            <Logo />
+            <Typography component="span" sx={{ fontFamily: '"Baloo 2"', fontWeight: 800, fontSize: 28, lineHeight: 1 }}>
               Picstract
             </Typography>
           </Link>
-          <Button component={RouterLink} to="/gallery" color="inherit">
+          <Button component={RouterLink} to="/gallery" variant="text">
             Gallery
           </Button>
-        </Toolbar>
-      </AppBar>
+          <Button component={RouterLink} to="/" variant="contained" sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>
+            Upload a paper
+          </Button>
+        </Container>
+      </Box>
 
-      <Container component="main" maxWidth="lg" sx={{ flexGrow: 1, py: 6 }}>
+      <Container component="main" maxWidth="lg" sx={{ flexGrow: 1, py: { xs: 4, md: 6 }, position: 'relative', zIndex: 1 }}>
         <Outlet />
       </Container>
 
-      <Box component="footer" sx={{ borderTop: 1, borderColor: 'divider', py: 3 }}>
+      <Box component="footer" sx={{ ...band, borderTop: `3px solid ${paper.edge}`, py: 2 }}>
         <Container maxWidth="lg">
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{ color: ink.soft, textAlign: 'center' }}>
             Picstract is a doorway into the original research, not a replacement for it. Always read the
             original publication for the full picture.
           </Typography>

@@ -1,33 +1,94 @@
 import { createTheme } from '@mui/material'
 
-/** One accent color per panel: Why (orange), How (blue), What (green). */
+/** The warm paper-and-ink palette of our WikiTown project. */
+export const ink = {
+  main: '#4b3a2e',
+  soft: '#6b5646',
+  faint: '#8a715c',
+  outline: '#5a4334',
+}
+
+export const paper = {
+  main: '#fff6e0', // header, footer and cards' warm cream
+  body: '#fbefd6', // the page behind the content, a shade deeper so the bands stand apart
+  edge: '#ecd9a8',
+  line: '#dcc48c',
+  highlight: '#ffeec2',
+  gold: '#f6b93b',
+  link: '#a3401f',
+}
+
+/**
+ * One color per panel, borrowed from WikiTown's districts: Why (coral), How (periwinkle),
+ * What (leaf). `fill` is the badge or band color, always paired with ink text; `edge` is the
+ * deeper tone for borders and icons.
+ */
 export const panelColors = {
-  why: '#e8711a',
-  how: '#2b63e8',
-  what: '#1f9d4c',
+  why: { fill: '#f08a6b', edge: '#cf5e40' },
+  how: { fill: '#94a6d6', edge: '#6779b5' },
+  what: { fill: '#8fcc6b', edge: '#5fa245' },
 } as const
 
 export const panelKickers = { why: 'Why?', how: 'How?', what: 'What?' } as const
 
+const display = '"Baloo 2", "Nunito", system-ui, sans-serif'
+
 export const theme = createTheme({
   palette: {
-    mode: 'dark',
-    background: { default: '#000', paper: '#0b0b0b' },
-    divider: 'rgba(255,255,255,0.14)',
+    mode: 'light',
+    primary: { main: paper.link, contrastText: '#fff' },
+    secondary: { main: paper.gold, contrastText: ink.main },
+    text: { primary: ink.main, secondary: ink.soft },
+    background: { default: paper.body, paper: '#fff' },
+    divider: paper.line,
+    warning: { main: '#c26a12' },
   },
-  shape: { borderRadius: 14 },
+  shape: { borderRadius: 18 },
   typography: {
-    fontFamily: '"Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-    h1: { fontWeight: 700, letterSpacing: '-0.02em' },
-    h2: { fontWeight: 700, letterSpacing: '-0.01em' },
+    fontFamily: '"Nunito", system-ui, -apple-system, "Segoe UI", sans-serif',
+    h1: { fontFamily: display, fontWeight: 800, letterSpacing: '-0.01em', lineHeight: 1.05 },
+    h2: { fontFamily: display, fontWeight: 800, lineHeight: 1.05 },
+    h3: { fontFamily: display, fontWeight: 800, lineHeight: 1.1 },
+    h4: { fontFamily: display, fontWeight: 800, lineHeight: 1.1 },
+    h5: { fontFamily: display, fontWeight: 700, lineHeight: 1.15 },
+    h6: { fontFamily: display, fontWeight: 700, lineHeight: 1.25 },
+    overline: { fontWeight: 800, letterSpacing: '0.1em' },
+    button: { fontWeight: 800, textTransform: 'none', fontSize: '0.95rem' },
   },
   components: {
     MuiPaper: {
       defaultProps: { variant: 'outlined' },
-      styleOverrides: { root: { backgroundImage: 'none' } },
+      styleOverrides: {
+        root: { backgroundImage: 'none' },
+        outlined: { border: `2px solid ${paper.edge}` },
+      },
     },
+    MuiCard: { defaultProps: { variant: 'outlined' } },
     MuiButton: {
-      styleOverrides: { root: { textTransform: 'none', fontWeight: 600 } },
+      defaultProps: { disableElevation: true },
+      styleOverrides: {
+        root: { borderRadius: 999, minHeight: 44, paddingInline: 18 },
+        contained: {
+          color: ink.main,
+          backgroundColor: paper.gold,
+          border: `2px solid ${ink.main}`,
+          boxShadow: `0 3px 0 ${ink.main}`,
+          '&:hover': { backgroundColor: '#ffca55', boxShadow: `0 3px 0 ${ink.main}` },
+          '&:active': { transform: 'translateY(2px)', boxShadow: `0 1px 0 ${ink.main}` },
+        },
+        outlined: {
+          color: ink.main,
+          backgroundColor: '#fff',
+          border: `2px solid ${paper.line}`,
+          '&:hover': { backgroundColor: paper.highlight, border: `2px solid ${paper.line}` },
+        },
+        text: { color: paper.link, '&:hover': { backgroundColor: paper.highlight } },
+      },
     },
+    MuiChip: {
+      styleOverrides: { root: { fontWeight: 800, color: ink.main, borderColor: paper.line, backgroundColor: '#fff' } },
+    },
+    MuiLink: { styleOverrides: { root: { color: paper.link } } },
+    MuiAlert: { styleOverrides: { root: { borderRadius: 14 } } },
   },
 })

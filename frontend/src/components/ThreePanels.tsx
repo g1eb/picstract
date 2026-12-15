@@ -33,7 +33,7 @@ export default function ThreePanels() {
     >
       {panels.map(({ key, title, text, Icon }) => (
         <Paper key={key} className="panel" sx={{ p: 4, textAlign: 'center' }}>
-          <Icon sx={{ fontSize: 48, color: panelColors[key] }} />
+          <Icon sx={{ fontSize: 48, color: panelColors[key].edge }} />
           <Typography variant="h5" sx={{ fontWeight: 700, mt: 1 }}>
             {title}
           </Typography>
