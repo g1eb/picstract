@@ -29,7 +29,9 @@ or slides.
 - not_scholarly: anything else, such as a manual, form, CV, marketing material or fiction.
 
 is_complete: the full article is present, not only an abstract, a fragment, a single \
-section or supplementary material.
+section or supplementary material. Judge this by the amount of body text and the reference \
+list, not by the number of headings: short reports in journals such as Science and Nature \
+often run as one block of text without section headings, and are complete.
 
 has_clear_why_how_what: a motivation, an approach and results can each be identified from \
 the outline.
@@ -77,6 +79,8 @@ def build_outline(extracted: dict) -> str:
     lines.append(f"\nAbstract:\n{extracted.get('abstract') or '(none found)'}")
 
     sections = extracted.get("sections", [])
+    total_words = sum(len(p.split()) for s in sections for p in s["paragraphs"])
+    lines.append(f"Body text: {total_words} words")
     lines.append("\nSections (heading: words):")
     for section in sections:
         words = sum(len(p.split()) for p in section["paragraphs"])
