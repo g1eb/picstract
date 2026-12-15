@@ -1,0 +1,8 @@
+[Unit]
+Description=Back up Picstract's database and drawings
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /opt/picstract/deploy/backup.sh

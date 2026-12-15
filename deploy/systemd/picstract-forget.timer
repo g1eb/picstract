@@ -1,0 +1,9 @@
+[Unit]
+Description=Erase old Picstract upload fingerprints every hour
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,8 @@
+[Unit]
+Description=Erase Picstract's upload fingerprints older than a day
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/docker compose -f /opt/picstract/compose.prod.yml exec -T web python manage.py forget_uploaders
