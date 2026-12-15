@@ -47,8 +47,10 @@ class JobCreateView(APIView):
             code = status.HTTP_413_REQUEST_ENTITY_TOO_LARGE if exc.code == "too_large" else 400
             return error(exc.code, exc.message, code)
 
-        # 1. Exact file already turned into a Picstract: free.
-        known = DocumentHash.objects.select_related("paper").filter(sha256=info.sha256).first()
+        # 1. Exact file already turned into a finished Picstract: free.
+        known = DocumentHash.objects.select_related("paper").filter(
+            sha256=info.sha256, paper__is_published=True
+        ).first()
         if known:
             return Response(
                 {"id": None, "status": Job.Status.DONE, "paper_slug": known.paper.slug},

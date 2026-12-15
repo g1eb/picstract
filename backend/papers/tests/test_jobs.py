@@ -64,6 +64,18 @@ class JobCreateTests(TestCase):
         self.assertEqual(response.json()["paper_slug"], paper.slug)
         self.assertFalse(Job.objects.exists())
 
+    def test_known_file_of_unfinished_paper_returns_running_job(self, delay):
+        data = make_pdf_bytes()
+        first = self.post(data).json()
+        paper = Paper.objects.create(title="Sleep and memory")  # parsed, not yet published
+        DocumentHash.objects.create(sha256=hashlib.sha256(data).hexdigest(), paper=paper)
+        Job.objects.filter(id=first["id"]).update(paper=paper, status=Job.Status.CLASSIFYING)
+
+        response = self.post(data).json()
+
+        self.assertEqual(response["id"], first["id"])
+        self.assertEqual(response["status"], "classifying")
+
     def test_same_file_in_progress_returns_that_job(self, delay):
         data = make_pdf_bytes()
         first = self.post(data).json()
