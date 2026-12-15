@@ -14,7 +14,7 @@ export default function ComicStrip({ panels }: { panels: Panel[] }) {
         p: { xs: 1.5, md: 2 },
         bgcolor: '#fff',
         border: `3px solid ${ink.main}`,
-        borderRadius: 5,
+        borderRadius: '8px',
         boxShadow: `0 6px 0 ${ink.main}`,
         display: 'grid',
         gap: { xs: 1.5, md: 2 },
@@ -39,7 +39,7 @@ function ComicPanel({ panel }: { panel: Panel }) {
         flexDirection: 'column',
         bgcolor: '#fff6e0',
         border: `3px solid ${ink.main}`,
-        borderRadius: 3,
+        borderRadius: '3px',
         overflow: 'hidden',
       }}
     >
