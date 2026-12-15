@@ -37,6 +37,32 @@ def arxiv_year(arxiv_id: str | None) -> int | None:
     return 2000 + int(arxiv_id[:2])
 
 
+# "Downloaded from https://www.science.org on December 14, 2026": the reader's date, not the paper's.
+DOWNLOAD_STAMP_RE = re.compile(r"downloaded from\s.{0,100}?\son\s.{0,20}?\b((?:19|20)\d{2})\b", re.IGNORECASE)
+_MONTH_DATE = r"(?:\d{1,2}\s+)?[A-Z][a-z]+\.?\s+(?:\d{1,2},?\s+)?((?:19|20)\d{2})\b"
+DATE_LINE_RES = [  # most to least telling
+    re.compile(rf"\bPublished(?: online)?\s*:?\s*(?:on\s+)?{_MONTH_DATE}", re.IGNORECASE),
+    re.compile(rf"\bAccepted\s*:?\s*{_MONTH_DATE}", re.IGNORECASE),
+    re.compile(rf"\bReceived\s*:?\s*{_MONTH_DATE}", re.IGNORECASE),
+]
+
+
+def publication_year(candidate: int | None, first_page: str, current_year: int) -> int | None:
+    """Sanity-check the year GROBID found against the first page.
+
+    Drops download-stamp dates and future years, then falls back to the first page's
+    "Published / Accepted / Received" line. Returns None rather than guess.
+    """
+    stamped = {int(y) for y in DOWNLOAD_STAMP_RE.findall(first_page)}
+    if candidate and candidate not in stamped and candidate <= current_year:
+        return candidate
+    for pattern in DATE_LINE_RES:
+        match = pattern.search(first_page)
+        if match and int(match.group(1)) <= current_year:
+            return int(match.group(1))
+    return None
+
+
 def find_identifiers_in_text(text: str) -> tuple[str | None, str | None]:
     """Fallback for identifiers GROBID missed, e.g. the arXiv stamp on page one.
 

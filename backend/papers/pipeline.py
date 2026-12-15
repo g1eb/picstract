@@ -11,7 +11,7 @@ from pypdf import PdfReader
 from . import grobid, llm
 from .bibtex import make_bibtex
 from .classify import Classification, classification_request
-from .identifiers import arxiv_year, find_identifiers_in_text, title_key
+from .identifiers import arxiv_year, find_identifiers_in_text, publication_year, title_key
 from .models import DocumentHash, Job, Paper
 from .tei import ParsedPaper, parse_tei
 
@@ -108,6 +108,8 @@ def run_parsing(job: Job) -> None:
         doi, arxiv = find_identifiers_in_text(first_page)
         parsed.doi = parsed.doi or doi
         parsed.arxiv_id = parsed.arxiv_id or arxiv
+
+    parsed.year = publication_year(parsed.year, first_page, timezone.now().year)
 
     # A revised arXiv version carries its revision date; papers are cited by first appearance.
     first_year = arxiv_year(parsed.arxiv_id)

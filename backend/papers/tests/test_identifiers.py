@@ -1,6 +1,6 @@
 from django.test import SimpleTestCase
 
-from papers.identifiers import arxiv_year, find_identifiers_in_text, normalize_arxiv, normalize_doi, title_key
+from papers.identifiers import arxiv_year, find_identifiers_in_text, publication_year, normalize_arxiv, normalize_doi, title_key
 
 
 class NormalizeDoiTests(SimpleTestCase):
@@ -50,3 +50,21 @@ class ArxivYearTests(SimpleTestCase):
         self.assertEqual(arxiv_year("1706.03762"), 2017)
         self.assertEqual(arxiv_year("2401.01234"), 2024)
         self.assertIsNone(arxiv_year(None))
+
+
+class PublicationYearTests(SimpleTestCase):
+    def test_keeps_a_plausible_year(self):
+        self.assertEqual(publication_year(2019, "The Astrophysical Journal Letters", 2026), 2019)
+
+    def test_ignores_download_stamp(self):
+        page = "Downloaded from https://www.science.org on December 14, 2026 ... Bacteria and archaea"
+        self.assertIsNone(publication_year(2026, page, 2026))
+
+    def test_falls_back_to_published_line(self):
+        page = "Downloaded from https://x.org on May 2, 2026. Received: 11 May 2021 Accepted: 12 July 2021 Published online: 15 July 2021"
+        self.assertEqual(publication_year(2026, page, 2026), 2021)
+        self.assertEqual(publication_year(None, "Received 21 January 2016; published 11 February 2016", 2026), 2016)
+        self.assertEqual(publication_year(None, "Received: 3 March 2020", 2026), 2020)
+
+    def test_rejects_future_years(self):
+        self.assertIsNone(publication_year(2031, "", 2026))
