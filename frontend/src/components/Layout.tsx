@@ -60,6 +60,9 @@ export default function Layout() {
           <Button component={RouterLink} to="/gallery" variant="text" sx={{ displayPrint: 'none' }}>
             Gallery
           </Button>
+          <Button component={RouterLink} to="/about" variant="text" sx={{ displayPrint: 'none' }}>
+            About
+          </Button>
           {!closed && (
             <Button component={RouterLink} to="/" variant="contained" sx={{ display: { xs: 'none', sm: 'inline-flex' }, displayPrint: 'none' }}>
               Upload a paper
@@ -78,7 +81,7 @@ export default function Layout() {
             Picstract is a doorway into the original research, not a replacement for it. Always read the
             original publication for the full picture.{' '}
             <Link component={RouterLink} to="/about" sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
-              About and disclaimer
+              Disclaimer
             </Link>
           </Typography>
         </Container>
