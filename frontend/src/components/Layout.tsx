@@ -76,7 +76,10 @@ export default function Layout() {
         <Container maxWidth="lg">
           <Typography variant="body2" sx={{ color: ink.soft, textAlign: 'center' }}>
             Picstract is a doorway into the original research, not a replacement for it. Always read the
-            original publication for the full picture.
+            original publication for the full picture.{' '}
+            <Link component={RouterLink} to="/about" sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
+              About and disclaimer
+            </Link>
           </Typography>
         </Container>
       </Box>

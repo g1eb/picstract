@@ -4,6 +4,7 @@ import HomePage from './pages/HomePage.tsx'
 import GalleryPage from './pages/GalleryPage.tsx'
 import PicstractPage from './pages/PicstractPage.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
+import AboutPage from './pages/AboutPage.tsx'
 
 export default function App() {
   return (
@@ -12,6 +13,7 @@ export default function App() {
         <Route index element={<HomePage />} />
         <Route path="gallery" element={<GalleryPage />} />
         <Route path="p/:slug" element={<PicstractPage />} />
+        <Route path="about" element={<AboutPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
