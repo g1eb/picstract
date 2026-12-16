@@ -17,11 +17,13 @@ back to the paper itself and to Google Scholar.
 
 ## See it
 
-| Upload a paper | Browse the gallery |
-| --- | --- |
-| [![The Picstract home page with an upload box](docs/screenshots/home.png)](docs/screenshots/home.png) | [![The gallery: six papers, each shown as a strip of three cartoon panels](docs/screenshots/gallery.png)](docs/screenshots/gallery.png) |
+From upload to cartoon in about five minutes:
 
-[![A paper page: the title, links to the original and Google Scholar, and the three-panel comic strip](docs/screenshots/paper.png)](docs/screenshots/paper.png)
+| 1. Upload a paper | 2. Watch it being made |
+| --- | --- |
+| [![The Picstract home page with an upload box](docs/screenshots/home.png)](docs/screenshots/home.png) | [![The progress screen: four steps, with the panels being drawn](docs/screenshots/progress.png)](docs/screenshots/progress.png) |
+| **3. Read the story** | **4. Browse the gallery** |
+| [![A paper page: the title, links to the original and Google Scholar, and the three-panel comic strip](docs/screenshots/paper.png)](docs/screenshots/paper.png) | [![The gallery: six papers, each shown as a strip of three cartoon panels](docs/screenshots/gallery.png)](docs/screenshots/gallery.png) |
 
 The drawings are hand-made-looking SVG scenes with a recurring cast of characters, and they move:
 characters bob and blink, gears spin, stars twinkle. Every word and number on the page is real
