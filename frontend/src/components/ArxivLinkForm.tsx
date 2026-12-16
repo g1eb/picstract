@@ -17,7 +17,10 @@ interface Props {
   onSubmit: (link: string) => void
 }
 
-/** The other way in: a link to a paper on arXiv, for when pasting is easier than downloading and uploading. */
+/**
+ * The other way in: an arXiv link, or a DOI of a paper that is also on arXiv, for when pasting is easier than
+ * downloading and uploading.
+ */
 export default function ArxivLinkForm({ link, onLinkChange, result, onSubmit }: Props) {
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -28,14 +31,14 @@ export default function ArxivLinkForm({ link, onLinkChange, result, onSubmit }: 
     <Paper variant="outlined" sx={{ p: { xs: 2, sm: 2.5 } }}>
       <Stack component="form" onSubmit={submit} spacing={1.5}>
         <Typography component="label" htmlFor="arxiv-link" sx={{ fontWeight: 700 }}>
-          Or paste a link to a paper on arXiv
+          Or paste an arXiv link or a DOI
         </Typography>
         <Box sx={{ display: 'flex', gap: 1 }}>
           <TextField
             id="arxiv-link"
             value={link}
             onChange={(event) => onLinkChange(event.target.value)}
-            placeholder="https://arxiv.org/abs/1706.03762"
+            placeholder="https://arxiv.org/abs/1706.03762 or 10.1103/PhysRevLett.116.061102"
             fullWidth
             size="small"
             error={result.kind === 'error'}
