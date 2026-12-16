@@ -1,4 +1,6 @@
-import { Box, Paper, Stack, Typography } from '@mui/material'
+import { useId, useState } from 'react'
+import { Box, ButtonBase, Collapse, Paper, Stack, Typography } from '@mui/material'
+import ExpandMore from '@mui/icons-material/ExpandMore'
 import type { Panel, PanelAnalysis } from '../api.ts'
 import { ink, panelColors, panelKickers } from '../theme.ts'
 
@@ -12,9 +14,14 @@ export default function PanelExplanation({ panel, analysis }: Props) {
   const color = panelColors[panel.kind]
   const keyPoints = analysis?.key_points ?? []
   const evidence = analysis?.evidence ?? []
+  const [quotesOpen, setQuotesOpen] = useState(true)
+  const quotesId = useId()
 
   return (
-    <Paper component="article" sx={{ p: 3, borderTop: `8px solid ${color.fill}` }}>
+    <Paper
+      component="article"
+      sx={{ p: 3, borderTop: `8px solid ${color.fill}`, '@media print': { p: 2, breakInside: 'avoid' } }}
+    >
       <Stack spacing={1.5}>
         <Typography
           component="span"
@@ -47,23 +54,53 @@ export default function PanelExplanation({ panel, analysis }: Props) {
         )}
 
         {evidence.length > 0 && (
-          <Stack spacing={1.5} sx={{ pt: 1 }}>
-            <Typography variant="overline" sx={{ color: ink.faint, lineHeight: 1.5 }}>
-              From the paper
-            </Typography>
-            {evidence.map((e) => (
-              <Box key={e.quote} component="blockquote" sx={{ m: 0, pl: 1.5, borderLeft: `4px solid ${color.fill}` }}>
-                <Typography variant="body2" sx={{ fontStyle: 'italic' }}>
-                  “{e.quote}”
-                </Typography>
-                {e.section && (
-                  <Typography variant="caption" color="text.secondary">
-                    {e.section}
-                  </Typography>
-                )}
-              </Box>
-            ))}
-          </Stack>
+          <Box sx={{ pt: 1 }}>
+            <ButtonBase
+              onClick={() => setQuotesOpen((open) => !open)}
+              aria-expanded={quotesOpen}
+              aria-controls={quotesId}
+              sx={{
+                width: '100%',
+                justifyContent: 'space-between',
+                borderRadius: 1,
+                color: ink.faint,
+                '&:hover': { color: ink.main },
+                '&.Mui-focusVisible': { outline: `2px solid ${color.edge}`, outlineOffset: 2 },
+              }}
+            >
+              <Typography variant="overline" sx={{ lineHeight: 1.5 }}>
+                From the paper
+              </Typography>
+              <ExpandMore
+                sx={{
+                  transition: 'transform 200ms',
+                  transform: quotesOpen ? 'rotate(180deg)' : 'none',
+                  displayPrint: 'none',
+                }}
+              />
+            </ButtonBase>
+            {/* Printed pages always show the quotes. */}
+            <Collapse
+              in={quotesOpen}
+              id={quotesId}
+              sx={{ '@media print': { height: 'auto !important', visibility: 'visible !important' } }}
+            >
+              <Stack spacing={1.5} sx={{ pt: 1 }}>
+                {evidence.map((e) => (
+                  <Box key={e.quote} component="blockquote" sx={{ m: 0, pl: 1.5, borderLeft: `4px solid ${color.fill}` }}>
+                    <Typography variant="body2" sx={{ fontStyle: 'italic' }}>
+                      “{e.quote}”
+                    </Typography>
+                    {e.section && (
+                      <Typography variant="caption" color="text.secondary">
+                        {e.section}
+                      </Typography>
+                    )}
+                  </Box>
+                ))}
+              </Stack>
+            </Collapse>
+          </Box>
         )}
       </Stack>
     </Paper>
