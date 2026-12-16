@@ -194,7 +194,8 @@ def run_classification(job: Job) -> None:
         raise StageError(Job.Status.REJECTED, "not_suitable", result.reason)
 
     job.paper.field = result.field[:100]
-    job.paper.save(update_fields=["field", "updated_at"])
+    job.paper.category = result.category.value
+    job.paper.save(update_fields=["field", "category", "updated_at"])
     job.status = Job.Status.ANALYZING
     job.save(update_fields=["classification", "status", "updated_at"])
     logger.info("Job %s accepted as %s in %s", job.id, result.article_type.value, result.field)

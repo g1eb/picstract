@@ -68,6 +68,19 @@ class CopyPapersTests(TestCase):
         with copy.panels.get(kind="how").image.open("rb") as f:
             self.assertEqual(f.read(), b"<svg>Cats how</svg>")
 
+    def test_old_exports_get_a_category_and_views_stay_behind(self):
+        paper = make_paper("Cats", "10.1/cats", "a")
+        Paper.objects.filter(pk=paper.pk).update(view_count=40)
+        data = json.loads(export())
+        self.assertNotIn("view_count", data["papers"][0]["paper"])
+        del data["papers"][0]["paper"]["category"]  # as in files exported before categories existed
+        Paper.objects.all().delete()
+
+        import_(json.dumps(data))
+
+        copy = Paper.objects.get(slug=paper.slug)
+        self.assertEqual((copy.category, copy.view_count), ("biology", 0))
+
     def test_ids_are_new_so_existing_papers_are_untouched(self):
         mine = make_paper("Cats", "10.1/cats", "a")
         text = export()

@@ -5,7 +5,7 @@ from django.core.management.base import BaseCommand
 from papers.models import Paper
 
 # Set by the database or by import_papers itself, so never copied.
-SKIP = {"id", "created_at", "updated_at"}
+SKIP = {"id", "created_at", "updated_at", "view_count"}  # views belong to the server they happened on
 
 
 def paper_fields(paper: Paper) -> dict:

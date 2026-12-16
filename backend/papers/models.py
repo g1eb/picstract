@@ -5,6 +5,8 @@ from django.db import models
 from django.utils import timezone
 from django.utils.text import slugify
 
+from .categories import Category
+
 # Shown to anyone who uploads a paper we have taken down.
 REMOVED_MESSAGE = "This paper can't be turned into a Picstract."
 
@@ -35,6 +37,9 @@ class Paper(models.Model):
     # Normalized title + first author surname, for matching copies that carry no DOI or arXiv ID
     title_key = models.CharField(max_length=300, blank=True, db_index=True)
     field = models.CharField(max_length=100, blank=True)  # broad research field, from screening
+    category = models.CharField(max_length=20, choices=Category, default=Category.OTHER)  # gallery filter
+    # How many visitors opened the paper, each counted once a day. See PaperDetailView.
+    view_count = models.PositiveIntegerField(default=0, editable=False)
     abstract = models.TextField(blank=True)
     bibtex = models.TextField(blank=True)
 

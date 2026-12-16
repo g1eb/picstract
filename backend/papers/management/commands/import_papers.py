@@ -7,6 +7,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils.dateparse import parse_datetime
 
+from papers.categories import guess_category
 from papers.models import DocumentHash, Panel, Paper
 
 
@@ -57,7 +58,10 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def add(self, item: dict) -> None:
-        paper = Paper.objects.create(**item["paper"])
+        fields = item["paper"]
+        # Files exported before categories existed: guess one, as the migration did here.
+        fields.setdefault("category", guess_category(fields.get("field", "")))
+        paper = Paper.objects.create(**fields)
         # created_at is set on create; keep the original so the gallery order stays the same.
         Paper.objects.filter(pk=paper.pk).update(created_at=parse_datetime(item["created_at"]))
         DocumentHash.objects.bulk_create(DocumentHash(sha256=h, paper=paper) for h in item["hashes"])

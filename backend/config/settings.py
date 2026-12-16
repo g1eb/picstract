@@ -132,6 +132,15 @@ LOGGING = {
 # Celery
 CELERY_BROKER_URL = env("REDIS_URL", default="redis://localhost:6379/0")
 CELERY_RESULT_BACKEND = CELERY_BROKER_URL
+
+CACHES = {
+    # Per process, as before; the API's rate limits live here.
+    "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
+    # Shared by all web workers: "this visitor already viewed this paper today", keyed by a hash of
+    # their IP, never the IP itself. Kept apart so a Redis outage only skips view counting.
+    "views": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": CELERY_BROKER_URL,
+              "KEY_PREFIX": "picstract"},
+}
 CELERY_TASK_ACKS_LATE = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_TASK_TIME_LIMIT = 15 * 60

@@ -30,7 +30,7 @@ class PaperListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Paper
-        fields = ["slug", "title", "authors", "year", "venue", "field", "one_liner", "panels", "created_at"]
+        fields = ["slug", "title", "authors", "year", "venue", "field", "category", "one_liner", "panels", "created_at"]
 
     def get_one_liner(self, paper) -> str:
         return (paper.analysis or {}).get("one_liner", "")

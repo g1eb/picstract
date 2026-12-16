@@ -1,11 +1,16 @@
 import hashlib
+import logging
+import re
 import hmac
 from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth import get_user
+from django.core.cache import caches
 from django.core.files.base import ContentFile
 from django.db import transaction
+from django.db.models import Count, F, Q, TextField
+from django.db.models.functions import Cast
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.generics import ListAPIView, RetrieveAPIView
@@ -17,6 +22,7 @@ from rest_framework.views import APIView
 
 from . import turnstile
 from .budget import budget_available, next_month_start
+from .categories import Category
 from .models import REMOVED_MESSAGE, DocumentHash, Job, Paper
 from .serializers import JobSerializer, PaperDetailSerializer, PaperListSerializer
 from .tasks import process_job
@@ -42,6 +48,11 @@ def is_staff(request) -> bool:
 def error(code: str, message: str, http_status: int) -> Response:
     return Response({"error_code": code, "error_message": message}, status=http_status)
 
+
+logger = logging.getLogger(__name__)
+
+MAX_SEARCH_WORDS = 8
+VIEW_WINDOW_SECONDS = 24 * 60 * 60
 
 PAUSED_MESSAGE = "Uploads are paused for a little while. Please try again later."
 
@@ -167,11 +178,57 @@ class GalleryPagination(PageNumberPagination):
 
 
 class PaperListView(ListAPIView):
-    """The public gallery: finished Picstracts of published (DOI / arXiv) papers only."""
+    """The public gallery: finished Picstracts of published (DOI / arXiv) papers only.
+
+    ?q= searches titles, authors, fields, venues, abstracts and summaries; every word must start a word
+    in one of them.
+    ?category= keeps one category. ?sort= is recent (default), popular or year.
+    """
 
     queryset = Paper.objects.filter(visibility=Paper.Visibility.PUBLIC, is_published=True).prefetch_related("panels")
     serializer_class = PaperListSerializer
     pagination_class = GalleryPagination
+    orderings = {
+        "recent": ["-created_at"],
+        "popular": ["-view_count", "-created_at"],
+        "year": [F("year").desc(nulls_last=True), "-created_at"],
+    }
+
+    def get_queryset(self):
+        papers = super().get_queryset()
+        params = self.request.query_params
+
+        words = params.get("q", "")[:200].split()[:MAX_SEARCH_WORDS]
+        if words:
+            papers = papers.annotate(authors_text=Cast("authors", TextField()))
+        for word in words:
+            # Match the start of a word (Postgres's \m), so "rna" finds "RNA-guided" but not "journal".
+            # A word that begins with punctuation, such as "(and", can't start one, so match it anywhere.
+            start = (r"\m" if word[0].isalnum() else "") + re.escape(word)
+            papers = papers.filter(
+                Q(title__iregex=start) | Q(authors_text__iregex=start) | Q(field__iregex=start)
+                | Q(venue__iregex=start) | Q(abstract__iregex=start) | Q(analysis__one_liner__iregex=start)
+            )
+
+        if params.get("category") in Category.values:
+            papers = papers.filter(category=params["category"])
+
+        return papers.order_by(*self.orderings.get(params.get("sort", ""), self.orderings["recent"]))
+
+
+class CategoryListView(APIView):
+    """The categories that have papers in the gallery, biggest first, for the filter chips."""
+
+    def get(self, request):
+        counts = (
+            PaperListView.queryset.order_by().values("category").annotate(count=Count("pk")).filter(count__gt=0)
+        )
+        labels = dict(Category.choices)
+        rows = [{"value": row["category"], "label": labels.get(row["category"], row["category"]),
+                 "count": row["count"]} for row in counts]
+        # "Other" always goes last.
+        rows.sort(key=lambda row: (row["value"] == Category.OTHER, -row["count"], row["label"]))
+        return Response(rows)
 
 
 class FeaturedPaperListView(ListAPIView):
@@ -195,3 +252,22 @@ class PaperDetailView(RetrieveAPIView):
     queryset = Paper.objects.filter(is_published=True).prefetch_related("panels")
     serializer_class = PaperDetailSerializer
     lookup_field = "slug"
+
+    def retrieve(self, request, *args, **kwargs):
+        response = super().retrieve(request, *args, **kwargs)
+        count_view(request, kwargs["slug"])
+        return response
+
+
+def count_view(request, slug: str) -> None:
+    """Add a view for "Most viewed", once per visitor per paper per day. Visitors are told apart by the
+    same IP hash as the upload limit, kept in the cache for a day; no cookie is set. Page loads by the
+    site's own app only, so crawlers that don't run JavaScript aren't counted."""
+    key = f"viewed:{slug}:{client_hash(request)}"
+    try:
+        first_today = caches["views"].add(key, 1, timeout=VIEW_WINDOW_SECONDS)
+    except Exception:  # a cache outage must never break a paper page
+        logger.warning("View not counted: cache unavailable", exc_info=True)
+        return
+    if first_today:
+        Paper.objects.filter(slug=slug).update(view_count=F("view_count") + 1)

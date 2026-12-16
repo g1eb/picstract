@@ -15,7 +15,7 @@ from .tei_factory import make_tei
 
 ACCEPT = {
     "article_type": "primary_research", "is_complete": True, "has_clear_why_how_what": True,
-    "field": "Neuroscience", "reason": "This is a complete research article.",
+    "field": "Neuroscience", "category": "mind", "reason": "This is a complete research article.",
 }
 
 

@@ -4,6 +4,8 @@ from enum import Enum
 
 from pydantic import BaseModel, Field
 
+from .categories import Category
+
 # Only these get the expensive analysis.
 ACCEPTED_TYPES = {"primary_research", "systematic_review"}
 
@@ -39,6 +41,8 @@ the outline.
 field: the broad research field in plain English, such as "Astrophysics", "Neuroscience" \
 or "Machine learning".
 
+category: the one gallery category the paper fits best. Use other only if none fits.
+
 reason: one short, friendly sentence for the person who uploaded the file, explaining the \
 decision in plain language.
 
@@ -60,6 +64,7 @@ class Classification(BaseModel):
     is_complete: bool
     has_clear_why_how_what: bool
     field: str = Field(description="Broad research field in plain English")
+    category: Category
     reason: str = Field(description="One short sentence for the uploader")
 
     @property
