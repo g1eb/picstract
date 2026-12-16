@@ -7,5 +7,6 @@ urlpatterns = [
     path("jobs/", views.JobCreateView.as_view(), name="job-create"),
     path("jobs/<uuid:pk>/", views.JobDetailView.as_view(), name="job-detail"),
     path("papers/", views.PaperListView.as_view(), name="paper-list"),
+    path("papers/featured/", views.FeaturedPaperListView.as_view(), name="paper-featured"),
     path("papers/<slug:slug>/", views.PaperDetailView.as_view(), name="paper-detail"),
 ]

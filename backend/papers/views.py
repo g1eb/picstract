@@ -174,6 +174,21 @@ class PaperListView(ListAPIView):
     pagination_class = GalleryPagination
 
 
+class FeaturedPaperListView(ListAPIView):
+    """The papers on the home page: the ones we picked first, newest first, then the newest of the
+    rest of the gallery, so the row is always full."""
+
+    serializer_class = PaperListSerializer
+    pagination_class = None
+    count = 3
+
+    def get_queryset(self):
+        gallery = PaperListView.queryset
+        picked = list(gallery.filter(featured=True)[: self.count])
+        rest = list(gallery.exclude(pk__in=[p.pk for p in picked])[: self.count - len(picked)])
+        return picked + rest
+
+
 class PaperDetailView(RetrieveAPIView):
     """A single Picstract. Unlisted papers are reachable by their unguessable slug."""
 

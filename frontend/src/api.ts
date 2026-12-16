@@ -147,6 +147,11 @@ export function getPaper(slug: string): Promise<Paper> {
   return request<Paper>(`/api/papers/${encodeURIComponent(slug)}/`)
 }
 
+/** Up to three papers for the home page: the ones we picked, topped up with the newest. */
+export function listFeaturedPapers(): Promise<PaperCard[]> {
+  return request<PaperCard[]>('/api/papers/featured/')
+}
+
 export function listPapers(url = '/api/papers/'): Promise<Page<PaperCard>> {
   return request<Page<PaperCard>>(url)
 }

@@ -2,10 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link as RouterLink } from 'react-router-dom'
 import { Box, Button, Stack, Typography } from '@mui/material'
 import ArrowForward from '@mui/icons-material/ArrowForward'
-import { listPapers, type PaperCard } from '../api.ts'
+import { listFeaturedPapers, type PaperCard } from '../api.ts'
 import GalleryCard from './GalleryCard.tsx'
-
-const COUNT = 3
 
 /** Three across from tablets in landscape up. In between, two cards, so no card sits alone on a row. */
 const showcaseGrid = {
@@ -15,14 +13,14 @@ const showcaseGrid = {
   '& > :nth-of-type(3)': { display: { xs: 'block', sm: 'none', md: 'block' } },
 } as const
 
-/** The newest papers from the gallery, so visitors see what Picstract makes before they upload. */
+/** A few papers from the gallery, so visitors see what Picstract makes before they upload. */
 export default function FeaturedPapers() {
   const [papers, setPapers] = useState<PaperCard[]>([])
 
   useEffect(() => {
     let cancelled = false
-    listPapers()
-      .then((page) => !cancelled && setPapers(page.results.slice(0, COUNT)))
+    listFeaturedPapers()
+      .then((results) => !cancelled && setPapers(results))
       // Nice to have: if the gallery can't load, the home page simply goes without it.
       .catch(() => {})
     return () => {
@@ -36,7 +34,7 @@ export default function FeaturedPapers() {
     <Stack component="section" spacing={3} aria-labelledby="featured-heading">
       <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
         <Typography id="featured-heading" variant="h4" component="h2" sx={{ fontWeight: 700 }}>
-          Fresh from the gallery
+          From the gallery
         </Typography>
         <Button component={RouterLink} to="/gallery" endIcon={<ArrowForward />}>
           See them all

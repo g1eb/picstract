@@ -43,6 +43,8 @@ class Paper(models.Model):
     # Taken down by us: hidden, drawings deleted, and any new upload of it refused. See remove().
     removed_at = models.DateTimeField(null=True, blank=True)
     analysis = models.JSONField(default=dict, blank=True)  # verified Why / How / What output
+    # Picked by us for the home page, under the upload box. See FeaturedPaperListView.
+    featured = models.BooleanField(default=False, help_text="Show this paper on the home page.")
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -68,8 +70,9 @@ class Paper(models.Model):
         """Take the paper down for good: off the site, its drawings deleted from disk, and kept as a
         record so that any later upload of it, in any copy, is refused instead of drawn again."""
         self.is_published = False
+        self.featured = False
         self.removed_at = self.removed_at or timezone.now()
-        self.save(update_fields=["is_published", "removed_at", "updated_at"])
+        self.save(update_fields=["is_published", "featured", "removed_at", "updated_at"])
         for panel in self.panels.all():
             if panel.image:
                 panel.image.delete(save=True)

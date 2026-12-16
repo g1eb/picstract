@@ -14,8 +14,10 @@ class PanelInline(admin.TabularInline):
 
 @admin.register(Paper)
 class PaperAdmin(admin.ModelAdmin):
-    list_display = ["title", "year", "doi", "arxiv_id", "visibility", "is_published", "removed_at", "created_at"]
-    list_filter = ["visibility", "is_published", ("removed_at", admin.EmptyFieldListFilter)]
+    list_display = ["title", "year", "doi", "arxiv_id", "visibility", "is_published", "featured", "removed_at",
+                    "created_at"]
+    list_editable = ["featured"]  # tick the boxes in the list, then Save
+    list_filter = ["featured", "visibility", "is_published", ("removed_at", admin.EmptyFieldListFilter)]
     search_fields = ["title", "doi", "arxiv_id", "slug"]
     readonly_fields = ["slug", "removed_at", "created_at", "updated_at"]
     inlines = [PanelInline]
