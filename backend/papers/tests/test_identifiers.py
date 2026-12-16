@@ -1,6 +1,6 @@
 from django.test import SimpleTestCase
 
-from papers.identifiers import arxiv_year, find_identifiers_in_text, publication_year, normalize_arxiv, normalize_doi, title_key
+from papers.identifiers import arxiv_id_from_link, arxiv_year, find_identifiers_in_text, publication_year, normalize_arxiv, normalize_doi, title_key
 
 
 class NormalizeDoiTests(SimpleTestCase):
@@ -68,3 +68,37 @@ class PublicationYearTests(SimpleTestCase):
 
     def test_rejects_future_years(self):
         self.assertIsNone(publication_year(2031, "", 2026))
+
+
+class ArxivIdFromLinkTests(SimpleTestCase):
+    def test_links_people_share(self):
+        for text in [
+            "https://arxiv.org/abs/1706.03762",
+            "https://arxiv.org/abs/1706.03762v7",
+            "http://www.arxiv.org/abs/1706.03762/",
+            "https://arxiv.org/pdf/1706.03762",
+            "https://arxiv.org/pdf/1706.03762v7.pdf",
+            "https://arxiv.org/html/1706.03762v7",
+            "https://export.arxiv.org/abs/1706.03762?context=cs",
+            "arxiv.org/abs/1706.03762#S3",
+            "  arXiv:1706.03762v2 ",
+            "1706.03762",
+        ]:
+            with self.subTest(text):
+                self.assertEqual(arxiv_id_from_link(text), "1706.03762")
+
+    def test_five_digit_ids(self):
+        self.assertEqual(arxiv_id_from_link("https://arxiv.org/abs/2401.01234"), "2401.01234")
+
+    def test_not_arxiv(self):
+        for text in [
+            "",
+            "https://example.com/abs/1706.03762",
+            "https://arxiv.org.evil.example/abs/1706.03762",
+            "https://doi.org/10.1000/abc",
+            "https://arxiv.org/abs/hep-th/9901001",
+            "https://arxiv.org/list/cs.AI/recent",
+            "attention is all you need",
+        ]:
+            with self.subTest(text):
+                self.assertIsNone(arxiv_id_from_link(text))

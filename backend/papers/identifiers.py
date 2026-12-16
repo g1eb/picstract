@@ -30,6 +30,22 @@ def normalize_arxiv(value: str | None) -> str | None:
     return match.group(1) if match else None
 
 
+# What people paste: https://arxiv.org/abs/1706.03762v7, arxiv.org/pdf/1706.03762.pdf, arXiv:1706.03762, or
+# the bare ID. Only arXiv's own addresses, so a link elsewhere that happens to contain an ID isn't taken.
+ARXIV_LINK_RE = re.compile(
+    r"^(?:(?:https?://)?(?:www\.|export\.)?arxiv\.org/(?:abs|pdf|html)/|arxiv\s*:\s*)?"
+    r"(\d{4}\.\d{4,5})(?:v\d+)?(?:\.pdf)?/?(?:[?#].*)?$",
+    re.IGNORECASE,
+)
+
+
+def arxiv_id_from_link(text: str) -> str | None:
+    """'https://arxiv.org/abs/1706.03762v7' -> '1706.03762'. None for anything else, including
+    old-style IDs like hep-th/9901001."""
+    match = ARXIV_LINK_RE.match(text.strip())
+    return match.group(1) if match else None
+
+
 def arxiv_year(arxiv_id: str | None) -> int | None:
     """Year of first submission, encoded in new-style IDs: '1706.03762' -> 2017."""
     if not arxiv_id or not ARXIV_BARE_RE.match(arxiv_id):
