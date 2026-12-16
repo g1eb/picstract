@@ -50,6 +50,7 @@ class RefreshMetadataTests(TestCase):
         self.assertIn("observationofanewparticle", self.paper.title_key)
         self.assertIn("@article{aad2012observation,", self.paper.bibtex)
         self.assertIn(f"saved as {self.paper.slug}", out)
+        self.assertIn("Corrected 1 of 1 papers.", out)
         self.assertEqual(Paper.objects.get(old_slugs__slug=self.old_slug), self.paper)
 
     def test_title_written_slightly_differently_keeps_its_address(self):

@@ -31,7 +31,7 @@ class Command(BaseCommand):
                 raise CommandError(f"No paper with slug: {', '.join(sorted(missing))}")
         papers = papers.exclude(doi__isnull=True, arxiv_id__isnull=True)
 
-        changed = 0
+        changed, total = 0, papers.count()  # counted first: a corrected paper may no longer match its slug
         for paper in papers.order_by("pk"):
             changes = self.changes(paper)
             if not changes:
@@ -48,7 +48,7 @@ class Command(BaseCommand):
                 self.stdout.write(self.style.SUCCESS(f"  saved as {paper.slug}"))
 
         verb = "Corrected" if apply else "Would correct"
-        self.stdout.write(f"\n{verb} {changed} of {papers.count()} papers.")
+        self.stdout.write(f"\n{verb} {changed} of {total} papers.")
         if changed and not apply:
             self.stdout.write("Check the changes above, then run again with --apply.")
 
