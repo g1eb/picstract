@@ -123,14 +123,16 @@ export default function GalleryPage() {
     update({ q: '', category: '' })
   }
 
-  const summary =
-    count === null ? '' : filtered ? `${count} ${count === 1 ? 'paper' : 'papers'} found` : 'Browse illustrated research'
+  const summary = count !== null && filtered ? `${count} ${count === 1 ? 'paper' : 'papers'} found` : ''
 
   return (
     <Stack spacing={4}>
       <Box>
-        <Typography variant="h3" component="h1" gutterBottom>
-          Gallery
+        <Typography variant="h3" component="h1" gutterBottom sx={{ fontSize: { xs: '2rem', sm: '2.6rem', md: undefined } }}>
+          Gallery:{' '}
+          <Box component="span" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+            browse illustrated research
+          </Box>
         </Typography>
         <Typography color="text.secondary">Published research, each paper told in three pictures.</Typography>
       </Box>
@@ -187,10 +189,7 @@ export default function GalleryPage() {
           </Box>
         )}
 
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap' }}>
-          <Typography color="text.secondary" role="status">
-            {summary}
-          </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
           <TextField
             select
             size="small"
@@ -205,6 +204,9 @@ export default function GalleryPage() {
               </MenuItem>
             ))}
           </TextField>
+          <Typography color="text.secondary" role="status">
+            {summary}
+          </Typography>
         </Box>
       </Stack>
 
