@@ -2,6 +2,7 @@ import { Box, Button, Container, Link, Typography } from '@mui/material'
 import { Link as RouterLink, Outlet } from 'react-router-dom'
 import { ink, panelColors, paper } from '../theme.ts'
 import PaperPlanes from './PaperPlanes.tsx'
+import { uploadsClosed, useUploadStatus } from '../uploadStatus.ts'
 
 const band = { bgcolor: paper.main, position: 'relative', zIndex: 2 } as const
 
@@ -28,6 +29,7 @@ function Logo() {
 }
 
 export default function Layout() {
+  const closed = uploadsClosed(useUploadStatus())
   return (
     <Box
       sx={{
@@ -58,9 +60,11 @@ export default function Layout() {
           <Button component={RouterLink} to="/gallery" variant="text" sx={{ displayPrint: 'none' }}>
             Gallery
           </Button>
-          <Button component={RouterLink} to="/" variant="contained" sx={{ display: { xs: 'none', sm: 'inline-flex' }, displayPrint: 'none' }}>
-            Upload a paper
-          </Button>
+          {!closed && (
+            <Button component={RouterLink} to="/" variant="contained" sx={{ display: { xs: 'none', sm: 'inline-flex' }, displayPrint: 'none' }}>
+              Upload a paper
+            </Button>
+          )}
         </Container>
       </Box>
 

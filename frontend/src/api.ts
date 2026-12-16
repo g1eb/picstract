@@ -122,6 +122,16 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T
 }
 
+export interface UploadStatus {
+  open: boolean
+  reason: 'paused' | 'budget' | null
+  reopens_at: string | null // when the monthly budget resets, if that is what closed them
+}
+
+export function getUploadStatus(): Promise<UploadStatus> {
+  return request<UploadStatus>('/api/uploads/')
+}
+
 export function uploadPaper(file: File, turnstileToken: string): Promise<Job> {
   const form = new FormData()
   form.append('turnstile_token', turnstileToken)

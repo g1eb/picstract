@@ -1,8 +1,15 @@
 import { Box, Stack, Typography } from '@mui/material'
 import ThreePanels from '../components/ThreePanels.tsx'
+import { useSearchParams } from 'react-router-dom'
 import UploadBox from '../components/UploadBox.tsx'
+import UploadsClosed from '../components/UploadsClosed.tsx'
+import { uploadsClosed, useUploadStatus } from '../uploadStatus.ts'
 
 export default function HomePage() {
+  const status = useUploadStatus()
+  // Someone following an upload that was accepted before uploads closed still sees its progress.
+  const [params] = useSearchParams()
+  const closed = uploadsClosed(status) && !params.get('job')
   return (
     <Stack spacing={6}>
       <Box sx={{ maxWidth: 760 }}>
@@ -15,7 +22,7 @@ export default function HomePage() {
         </Typography>
       </Box>
 
-      <UploadBox />
+      {closed && status ? <UploadsClosed status={status} /> : <UploadBox />}
 
       <ThreePanels />
     </Stack>
