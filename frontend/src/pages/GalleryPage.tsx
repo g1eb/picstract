@@ -154,7 +154,12 @@ export default function GalleryPage() {
               ),
               endAdornment: text && (
                 <InputAdornment position="end">
-                  <IconButton aria-label="Clear the search" edge="end" onClick={() => setText('')}>
+                  <IconButton
+                    aria-label="Clear the search"
+                    onClick={() => setText('')}
+                    // edge="end" would pull it 12px into the padding; 7px leaves its hover circle clear of the border.
+                    sx={{ mr: '-7px' }}
+                  >
                     <CloseIcon />
                   </IconButton>
                 </InputAdornment>
