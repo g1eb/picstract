@@ -101,6 +101,10 @@ CORS_ALLOWED_ORIGINS = env("CORS_ALLOWED_ORIGINS")
 # Django REST Framework
 REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    # The API has no accounts: everyone is anonymous, even someone signed in to the admin. With
+    # DRF's default session login, an admin's cookie made uploads demand a CSRF token the site
+    # never sends. Uploads are guarded by Turnstile and the limits instead.
+    "DEFAULT_AUTHENTICATION_CLASSES": [],
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.AnonRateThrottle"],
     "DEFAULT_THROTTLE_RATES": {"anon": "120/minute"},
     # How many proxies sit in front of Django (nginx in production), so the client's IP is read

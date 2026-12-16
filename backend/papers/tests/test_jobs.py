@@ -5,7 +5,8 @@ import uuid
 from decimal import Decimal
 from unittest import mock
 
-from django.test import TestCase, override_settings
+from django.contrib.auth.models import User
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from papers import turnstile
@@ -49,6 +50,14 @@ class JobCreateTests(TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["error_code"], "verification_unavailable")
         self.assertFalse(Job.objects.exists())
+
+    def test_upload_works_while_signed_in_to_the_admin(self, delay):
+        # A browser that is signed in to the admin sends its session cookie with the upload.
+        admin = User.objects.create_superuser("admin", "a@example.com", "pw")
+        self.client = Client(enforce_csrf_checks=True)
+        self.client.force_login(admin)
+        response = self.post(make_pdf_bytes())
+        self.assertEqual(response.status_code, 202, response.content)
 
     def test_new_upload_is_queued(self, delay):
         data = make_pdf_bytes()
