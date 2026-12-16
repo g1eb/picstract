@@ -79,92 +79,101 @@ class UploadStatusView(APIView):
         })
 
 
+def check_human(request) -> Response | None:
+    """The checks every new submission passes first: uploads are open, and a person is sending it.
+    Returns the refusal, or None. First, so scripted submissions cost us nothing beyond the request."""
+    if settings.UPLOADS_PAUSED:
+        return error("uploads_paused", PAUSED_MESSAGE, status.HTTP_503_SERVICE_UNAVAILABLE)
+    try:
+        turnstile.verify(request.data.get("turnstile_token"), BaseThrottle().get_ident(request))
+    except turnstile.VerificationFailed:
+        return error("verification_failed", "We couldn't confirm you're human. Please try again.",
+                     status.HTTP_403_FORBIDDEN)
+    except turnstile.VerificationUnavailable:
+        return error("verification_unavailable", "Uploads are briefly unavailable. Please try again shortly.",
+                     status.HTTP_503_SERVICE_UNAVAILABLE)
+    return None
+
+
+def accept_pdf(request, file) -> Response:
+    """Take a PDF in: return an existing Picstract, an existing job, or a newly queued job."""
+    try:
+        info = validate_pdf(file)
+    except PdfValidationError as exc:
+        code = status.HTTP_413_REQUEST_ENTITY_TOO_LARGE if exc.code == "too_large" else 400
+        return error(exc.code, exc.message, code)
+
+    # 0b. A paper we took down: refuse before anything is spent on it.
+    if DocumentHash.objects.filter(sha256=info.sha256, paper__removed_at__isnull=False).exists():
+        return error("removed", REMOVED_MESSAGE, status.HTTP_403_FORBIDDEN)
+
+    # 1. Exact file already turned into a finished Picstract: free.
+    known = DocumentHash.objects.select_related("paper").filter(
+        sha256=info.sha256, paper__is_published=True
+    ).first()
+    if known:
+        return Response(
+            {"id": None, "status": Job.Status.DONE, "paper_slug": known.paper.slug},
+            status=status.HTTP_200_OK,
+        )
+
+    # 2. Same file already queued, running or rejected: don't pay for it twice.
+    previous = (
+        Job.objects.filter(sha256=info.sha256).exclude(status=Job.Status.FAILED).order_by("-created_at").first()
+    )
+    if previous:
+        return Response(JobSerializer(previous).data, status=status.HTTP_200_OK)
+
+    # 3. Per-client limit, counting only uploads that create new work. Staff signed in to the
+    # admin skip it, so they can stock the gallery; the monthly budget below still applies.
+    client = client_hash(request)
+    since = timezone.now() - timedelta(days=1)
+    if (
+        not is_staff(request)
+        and Job.objects.filter(client_hash=client, created_at__gte=since).count()
+        >= settings.UPLOADS_PER_CLIENT_PER_DAY
+    ):
+        return error(
+            "rate_limited",
+            f"You can submit {settings.UPLOADS_PER_CLIENT_PER_DAY} new papers per day. Try again tomorrow.",
+            status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+
+    # 4. Global monthly spend cap.
+    if not budget_available():
+        return error(
+            "budget_exhausted",
+            "Picstract has reached its processing limit for this month. Please try again later.",
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+    with transaction.atomic():
+        job = Job(
+            sha256=info.sha256,
+            original_filename=file.name[:255],
+            size_bytes=info.size_bytes,
+            page_count=info.page_count,
+            client_hash=client,
+        )
+        job.upload.save(f"{job.id}.pdf", ContentFile(file.read()), save=False)
+        job.save()
+        transaction.on_commit(lambda: process_job.delay(str(job.id)))
+
+    return Response(JobSerializer(job).data, status=status.HTTP_202_ACCEPTED)
+
+
 class JobCreateView(APIView):
     """Upload a PDF. Returns an existing Picstract, an existing job, or a newly queued job."""
 
     parser_classes = [MultiPartParser]
 
     def post(self, request):
-        if settings.UPLOADS_PAUSED:
-            return error("uploads_paused", PAUSED_MESSAGE, status.HTTP_503_SERVICE_UNAVAILABLE)
-
-        # 0. Human check first, so scripted uploads cost us nothing beyond receiving the request.
-        try:
-            turnstile.verify(request.data.get("turnstile_token"), BaseThrottle().get_ident(request))
-        except turnstile.VerificationFailed:
-            return error("verification_failed", "We couldn't confirm you're human. Please try again.",
-                         status.HTTP_403_FORBIDDEN)
-        except turnstile.VerificationUnavailable:
-            return error("verification_unavailable", "Uploads are briefly unavailable. Please try again shortly.",
-                         status.HTTP_503_SERVICE_UNAVAILABLE)
-
+        if refusal := check_human(request):
+            return refusal
         file = request.FILES.get("file")
         if file is None:
             return error("no_file", "Attach a PDF as the 'file' field.", status.HTTP_400_BAD_REQUEST)
-
-        try:
-            info = validate_pdf(file)
-        except PdfValidationError as exc:
-            code = status.HTTP_413_REQUEST_ENTITY_TOO_LARGE if exc.code == "too_large" else 400
-            return error(exc.code, exc.message, code)
-
-        # 0b. A paper we took down: refuse before anything is spent on it.
-        if DocumentHash.objects.filter(sha256=info.sha256, paper__removed_at__isnull=False).exists():
-            return error("removed", REMOVED_MESSAGE, status.HTTP_403_FORBIDDEN)
-
-        # 1. Exact file already turned into a finished Picstract: free.
-        known = DocumentHash.objects.select_related("paper").filter(
-            sha256=info.sha256, paper__is_published=True
-        ).first()
-        if known:
-            return Response(
-                {"id": None, "status": Job.Status.DONE, "paper_slug": known.paper.slug},
-                status=status.HTTP_200_OK,
-            )
-
-        # 2. Same file already queued, running or rejected: don't pay for it twice.
-        previous = (
-            Job.objects.filter(sha256=info.sha256).exclude(status=Job.Status.FAILED).order_by("-created_at").first()
-        )
-        if previous:
-            return Response(JobSerializer(previous).data, status=status.HTTP_200_OK)
-
-        # 3. Per-client limit, counting only uploads that create new work. Staff signed in to the
-        # admin skip it, so they can stock the gallery; the monthly budget below still applies.
-        client = client_hash(request)
-        since = timezone.now() - timedelta(days=1)
-        if (
-            not is_staff(request)
-            and Job.objects.filter(client_hash=client, created_at__gte=since).count()
-            >= settings.UPLOADS_PER_CLIENT_PER_DAY
-        ):
-            return error(
-                "rate_limited",
-                f"You can submit {settings.UPLOADS_PER_CLIENT_PER_DAY} new papers per day. Try again tomorrow.",
-                status.HTTP_429_TOO_MANY_REQUESTS,
-            )
-
-        # 4. Global monthly spend cap.
-        if not budget_available():
-            return error(
-                "budget_exhausted",
-                "Picstract has reached its processing limit for this month. Please try again later.",
-                status.HTTP_503_SERVICE_UNAVAILABLE,
-            )
-
-        with transaction.atomic():
-            job = Job(
-                sha256=info.sha256,
-                original_filename=file.name[:255],
-                size_bytes=info.size_bytes,
-                page_count=info.page_count,
-                client_hash=client,
-            )
-            job.upload.save(f"{job.id}.pdf", ContentFile(file.read()), save=False)
-            job.save()
-            transaction.on_commit(lambda: process_job.delay(str(job.id)))
-
-        return Response(JobSerializer(job).data, status=status.HTTP_202_ACCEPTED)
+        return accept_pdf(request, file)
 
 
 class JobDetailView(RetrieveAPIView):
