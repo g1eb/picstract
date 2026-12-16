@@ -71,6 +71,7 @@ Change these, and leave the rest:
 | `CSRF_TRUSTED_ORIGINS` | `https://picstract.com` |
 | `POSTGRES_PASSWORD` | the output of another `openssl rand -hex 32` |
 | `UPLOADS_PER_CLIENT_PER_DAY`, `MONTHLY_BUDGET_USD` | your limits |
+| `UPLOADS_PAUSED` | `true` closes uploads by hand (the site stays up); apply with `docker compose -f compose.prod.yml up -d` |
 | `ANTHROPIC_API_KEY` | your key |
 | `TURNSTILE_SECRET_KEY` | Turnstile's **secret** key |
 

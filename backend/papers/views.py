@@ -15,7 +15,7 @@ from rest_framework.throttling import BaseThrottle
 from rest_framework.views import APIView
 
 from . import turnstile
-from .budget import budget_available
+from .budget import budget_available, next_month_start
 from .models import REMOVED_MESSAGE, DocumentHash, Job, Paper
 from .serializers import JobSerializer, PaperDetailSerializer, PaperListSerializer
 from .tasks import process_job
@@ -32,12 +32,39 @@ def error(code: str, message: str, http_status: int) -> Response:
     return Response({"error_code": code, "error_message": message}, status=http_status)
 
 
+PAUSED_MESSAGE = "Uploads are paused for a little while. Please try again later."
+
+
+def uploads_closed() -> str:
+    """Why uploads are closed right now ("paused" or "budget"), or "" if they are open."""
+    if settings.UPLOADS_PAUSED:
+        return "paused"
+    if not budget_available():
+        return "budget"
+    return ""
+
+
+class UploadStatusView(APIView):
+    """Whether uploads are open, so the site can say so before anyone picks a file."""
+
+    def get(self, request):
+        reason = uploads_closed()
+        return Response({
+            "open": not reason,
+            "reason": reason or None,
+            "reopens_at": next_month_start().isoformat() if reason == "budget" else None,
+        })
+
+
 class JobCreateView(APIView):
     """Upload a PDF. Returns an existing Picstract, an existing job, or a newly queued job."""
 
     parser_classes = [MultiPartParser]
 
     def post(self, request):
+        if settings.UPLOADS_PAUSED:
+            return error("uploads_paused", PAUSED_MESSAGE, status.HTTP_503_SERVICE_UNAVAILABLE)
+
         # 0. Human check first, so scripted uploads cost us nothing beyond receiving the request.
         try:
             turnstile.verify(request.data.get("turnstile_token"), BaseThrottle().get_ident(request))

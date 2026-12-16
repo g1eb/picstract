@@ -16,6 +16,11 @@ def month_start():
     return timezone.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
 
+def next_month_start():
+    start = month_start()
+    return start.replace(year=start.year + 1, month=1) if start.month == 12 else start.replace(month=start.month + 1)
+
+
 def spent_this_month() -> Decimal:
     """Recorded spend this month plus a reservation for every unfinished job."""
     totals = Job.objects.filter(created_at__gte=month_start()).aggregate(

@@ -90,6 +90,8 @@ UPLOADS_PER_CLIENT_PER_DAY = env.int("UPLOADS_PER_CLIENT_PER_DAY", default=3)
 
 # Hard stop on API spend: new jobs are refused once this month's spend reaches the cap
 MONTHLY_BUDGET_USD = env.float("MONTHLY_BUDGET_USD", default=500.0)
+# Manual switch: true closes uploads (maintenance, trouble). The gallery and papers stay up.
+UPLOADS_PAUSED = env.bool("UPLOADS_PAUSED", default=False)
 DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_UPLOAD_MB * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
 
