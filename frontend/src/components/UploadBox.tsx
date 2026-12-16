@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Alert, Box, Button, LinearProgress, Paper, Stack, Step, StepLabel, Stepper, Typography } from '@mui/material'
 import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined'
-import { ApiError, FINISHED, getJob, uploadPaper, type Job, type JobStatus } from '../api.ts'
+import { ApiError, FINISHED, getJob, submitArxivLink, uploadPaper, type Job, type JobStatus } from '../api.ts'
 import { loadTurnstile, SITE_KEY, type TurnstileApi } from '../turnstile.ts'
+import ArxivLinkForm, { type LinkResult } from './ArxivLinkForm.tsx'
 
 const MAX_UPLOAD_MB = 20
 const POLL_MS = 2000
@@ -34,17 +35,20 @@ function activeStep(status: JobStatus): number {
 
 type State =
   | { kind: 'idle' }
-  | { kind: 'verifying'; file: File } // waiting for the human check before uploading
+  | { kind: 'verifying'; submission: { file: File } | { link: string } } // waiting for the human check
   | { kind: 'uploading'; name: string }
+  | { kind: 'fetching' } // getting the paper from arXiv
   | { kind: 'processing'; job: Job }
   | { kind: 'error'; message: string }
 
-/** Drag-and-drop upload that follows the job until its Picstract is ready. */
+/** Drag-and-drop upload, or an arXiv link, that follows the job until its Picstract is ready. */
 export default function UploadBox() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const jobId = params.get('job')
   const [state, setState] = useState<State>({ kind: 'idle' })
+  const [link, setLink] = useState('')
+  const [linkResult, setLinkResult] = useState<LinkResult>({ kind: 'none' })
   const [dragging, setDragging] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const [token, setToken] = useState<string | null>(null)
@@ -143,7 +147,7 @@ export default function UploadBox() {
       return
     }
     if (!token) {
-      setState({ kind: 'verifying', file })
+      setState({ kind: 'verifying', submission: { file } })
       return
     }
     send(file, token)
@@ -159,9 +163,36 @@ export default function UploadBox() {
     }
   }
 
-  // A file dropped before the human check finished is sent as soon as it passes.
+  const submitLink = (link: string) => {
+    setLinkResult({ kind: 'none' })
+    if (token) sendLink(link, token)
+    else setState({ kind: 'verifying', submission: { link } })
+  }
+
+  const sendLink = async (link: string, turnstileToken: string) => {
+    setState({ kind: 'fetching' })
+    renewToken()
+    try {
+      const job = await submitArxivLink(link, turnstileToken)
+      if (job.status === 'done' && job.paper_slug) {
+        // Already illustrated: say so beside the link, rather than whisk the visitor away.
+        setState({ kind: 'idle' })
+        setLinkResult({ kind: 'existing', slug: job.paper_slug, title: job.paper_title ?? 'This paper' })
+      } else {
+        follow(job)
+      }
+    } catch (err) {
+      setState({ kind: 'idle' })
+      setLinkResult({ kind: 'error', message: err instanceof Error ? err.message : 'That link didn’t work.' })
+    }
+  }
+
+  // A file dropped, or a link sent, before the human check finished goes as soon as it passes.
   useEffect(() => {
-    if (state.kind === 'verifying' && token) send(state.file, token)
+    if (state.kind !== 'verifying' || !token) return
+    const { submission } = state
+    if ('file' in submission) send(submission.file, token)
+    else sendLink(submission.link, token)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, token])
 
@@ -171,98 +202,113 @@ export default function UploadBox() {
     if (state.kind === 'idle' || state.kind === 'error') submit(event.dataTransfer.files[0])
   }
 
-  const busy = state.kind === 'verifying' || state.kind === 'uploading' || state.kind === 'processing'
+  const busy = state.kind !== 'idle' && state.kind !== 'error'
 
   return (
-    <Paper
-      onDragOver={(e) => {
-        e.preventDefault()
-        if (!busy) setDragging(true)
-      }}
-      onDragLeave={() => setDragging(false)}
-      onDrop={onDrop}
-      sx={{
-        p: { xs: 3, sm: 6 },
-        textAlign: 'center',
-        borderStyle: busy ? 'solid' : 'dashed',
-        borderWidth: 2,
-        borderColor: dragging ? 'primary.main' : 'divider',
-        bgcolor: dragging ? 'action.hover' : 'background.paper',
-        transition: 'border-color 120ms, background-color 120ms',
-      }}
-    >
-      <input
-        ref={input}
-        type="file"
-        accept="application/pdf,.pdf"
-        hidden
-        onChange={(e) => {
-          submit(e.target.files?.[0])
-          e.target.value = ''
+    <Stack spacing={2}>
+      <Paper
+        onDragOver={(e) => {
+          e.preventDefault()
+          if (!busy) setDragging(true)
         }}
-      />
+        onDragLeave={() => setDragging(false)}
+        onDrop={onDrop}
+        sx={{
+          p: { xs: 3, sm: 6 },
+          textAlign: 'center',
+          borderStyle: busy ? 'solid' : 'dashed',
+          borderWidth: 2,
+          borderColor: dragging ? 'primary.main' : 'divider',
+          bgcolor: dragging ? 'action.hover' : 'background.paper',
+          transition: 'border-color 120ms, background-color 120ms',
+        }}
+      >
+        <input
+          ref={input}
+          type="file"
+          accept="application/pdf,.pdf"
+          hidden
+          onChange={(e) => {
+            submit(e.target.files?.[0])
+            e.target.value = ''
+          }}
+        />
 
-      {busy ? (
-        <Stack spacing={3} sx={{ maxWidth: 720, mx: 'auto' }} aria-live="polite">
-          <Typography variant="h6">
-            {state.kind === 'verifying'
-              ? 'Checking that you’re human…'
-              : state.kind === 'uploading'
-                ? `Uploading ${state.name}…`
-                : 'Creating your Picstract'}
-          </Typography>
-          <LinearProgress />
-          {state.kind === 'processing' && (
-            <>
-              <Stepper activeStep={activeStep(state.job.status)} alternativeLabel>
-                {STEPS.map((step) => (
-                  <Step key={step.label}>
-                    <StepLabel>{step.label}</StepLabel>
-                  </Step>
-                ))}
-              </Stepper>
-              <Typography sx={{ fontWeight: 600 }}>{STEPS[Math.min(activeStep(state.job.status), STEPS.length - 1)].doing}</Typography>
-              <Box>
-                <Typography variant="h6" component="p" sx={{ fontFamily: '"Baloo 2"', fontWeight: 800 }}>
-                  Sit back and relax, this takes a few minutes.
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  A new paper usually takes four to six minutes. You can leave this page open, or come back to this
-                  link later: it will be waiting for you.
-                </Typography>
-              </Box>
-            </>
-          )}
-        </Stack>
-      ) : (
-        <Stack spacing={2} sx={{ alignItems: 'center' }}>
-          {state.kind === 'error' && (
-            <Alert severity="warning" sx={{ textAlign: 'left' }}>
-              {state.message}
-            </Alert>
-          )}
-          <UploadFileOutlined sx={{ fontSize: 48, color: 'text.secondary' }} />
-          <Box>
-            <Typography variant="h6">Drop a research article PDF here</Typography>
-            <Typography variant="body2" color="text.secondary">
-              Full research articles, up to {MAX_UPLOAD_MB} MB. We delete the PDF once it has been read.
+        {busy ? (
+          <Stack spacing={3} sx={{ maxWidth: 720, mx: 'auto' }} aria-live="polite">
+            <Typography variant="h6">
+              {state.kind === 'verifying'
+                ? 'Checking that you’re human…'
+                : state.kind === 'uploading'
+                  ? `Uploading ${state.name}…`
+                  : state.kind === 'fetching'
+                    ? 'Fetching the paper from arXiv…'
+                    : 'Creating your Picstract'}
             </Typography>
-          </Box>
-          <Button variant="contained" onClick={() => input.current?.click()}>
-            Choose a PDF
-          </Button>
-          {checkFailed && (
-            <Typography variant="body2" color="warning.main">
-              Our human check couldn’t run. Disable content blockers for this site or try another browser.
+            <LinearProgress />
+            {state.kind === 'processing' && (
+              <>
+                <Stepper activeStep={activeStep(state.job.status)} alternativeLabel>
+                  {STEPS.map((step) => (
+                    <Step key={step.label}>
+                      <StepLabel>{step.label}</StepLabel>
+                    </Step>
+                  ))}
+                </Stepper>
+                <Typography sx={{ fontWeight: 600 }}>{STEPS[Math.min(activeStep(state.job.status), STEPS.length - 1)].doing}</Typography>
+                <Box>
+                  <Typography variant="h6" component="p" sx={{ fontFamily: '"Baloo 2"', fontWeight: 800 }}>
+                    Sit back and relax, this takes a few minutes.
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    A new paper usually takes four to six minutes. You can leave this page open, or come back to this
+                    link later: it will be waiting for you.
+                  </Typography>
+                </Box>
+              </>
+            )}
+          </Stack>
+        ) : (
+          <Stack spacing={2} sx={{ alignItems: 'center' }}>
+            {state.kind === 'error' && (
+              <Alert severity="warning" sx={{ textAlign: 'left' }}>
+                {state.message}
+              </Alert>
+            )}
+            <UploadFileOutlined sx={{ fontSize: 48, color: 'text.secondary' }} />
+            <Box>
+              <Typography variant="h6">Drop a research article PDF here</Typography>
+              <Typography variant="body2" color="text.secondary">
+                Full research articles, up to {MAX_UPLOAD_MB} MB. We delete the PDF once it has been read.
+              </Typography>
+            </Box>
+            <Button variant="contained" onClick={() => input.current?.click()}>
+              Choose a PDF
+            </Button>
+            {checkFailed && (
+              <Typography variant="body2" color="warning.main">
+                Our human check couldn’t run. Disable content blockers for this site or try another browser.
+              </Typography>
+            )}
+            <Typography variant="caption" color="text.secondary">
+              Uploads are protected by Cloudflare Turnstile.
             </Typography>
-          )}
-          <Typography variant="caption" color="text.secondary">
-            Uploads are protected by Cloudflare Turnstile.
-          </Typography>
-        </Stack>
+          </Stack>
+        )}
+        {/* Kept mounted in every state so the widget survives; empty unless Cloudflare asks for a click. */}
+        <Box ref={widgetBox} sx={{ display: 'flex', justifyContent: 'center', '&:not(:empty)': { mt: 2 } }} />
+      </Paper>
+      {!busy && (
+        <ArxivLinkForm
+          link={link}
+          onLinkChange={(value) => {
+            setLink(value)
+            setLinkResult({ kind: 'none' }) // an edited link has no answer yet
+          }}
+          result={linkResult}
+          onSubmit={submitLink}
+        />
       )}
-      {/* Kept mounted in every state so the widget survives; empty unless Cloudflare asks for a click. */}
-      <Box ref={widgetBox} sx={{ display: 'flex', justifyContent: 'center', '&:not(:empty)': { mt: 2 } }} />
-    </Paper>
+    </Stack>
   )
 }
