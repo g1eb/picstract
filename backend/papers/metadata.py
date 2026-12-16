@@ -15,7 +15,7 @@ from urllib.parse import quote
 import requests
 from defusedxml.ElementTree import fromstring
 
-from .identifiers import normalize_doi
+from .identifiers import arxiv_id_from_doi, arxiv_id_from_link, normalize_doi
 from .tei import FOOTNOTE_MARKS
 
 logger = logging.getLogger(__name__)
@@ -27,6 +27,8 @@ HEADERS = {"User-Agent": "Picstract/1.0 (https://picstract.com)"}
 ATOM = {"atom": "http://www.w3.org/2005/Atom", "arxiv": "http://arxiv.org/schemas/atom"}
 
 TAGS = re.compile(r"<[^>]+>")
+# A title search needs a title long enough to be a paper's own.
+MIN_TITLE_WORDS = 4
 # How much of a looked-up title must appear on the first page for it to be this paper's.
 PAGE_MATCH_SHARE = 0.8
 
@@ -50,22 +52,51 @@ def _split_name(full: str) -> dict:
     return {"first": first, "last": last}
 
 
-def from_arxiv(arxiv_id: str) -> Metadata | None:
-    response = requests.get(
-        ARXIV_API, params={"id_list": arxiv_id, "max_results": 1}, headers=HEADERS, timeout=TIMEOUT_SECONDS,
-    )
+def _arxiv_entries(params: dict) -> list[tuple[str, Metadata]]:
+    """The papers an arXiv API query returns, with their IDs."""
+    response = requests.get(ARXIV_API, params=params, headers=HEADERS, timeout=TIMEOUT_SECONDS)
     response.raise_for_status()
-    entry = fromstring(response.content).find("atom:entry", ATOM)
-    # An unknown ID comes back as an entry titled "Error", whose id isn't an abstract page.
-    if entry is None or "/abs/" not in (entry.findtext("atom:id", "", ATOM)):
+    entries = []
+    for entry in fromstring(response.content).findall("atom:entry", ATOM):
+        # An unknown ID comes back as an entry titled "Error", whose id isn't an abstract page.
+        arxiv_id = arxiv_id_from_link(entry.findtext("atom:id", "", ATOM))
+        if not arxiv_id:
+            continue
+        published = entry.findtext("atom:published", "", ATOM)
+        entries.append((arxiv_id, Metadata(
+            title=_clean(entry.findtext("atom:title", "", ATOM)),
+            authors=[_split_name(_clean(a.findtext("atom:name", "", ATOM))) for a in entry.findall("atom:author", ATOM)],
+            year=int(published[:4]) if published[:4].isdigit() else None,
+            doi=normalize_doi(entry.findtext("arxiv:doi", "", ATOM)),
+        )))
+    return entries
+
+
+def from_arxiv(arxiv_id: str) -> Metadata | None:
+    entries = _arxiv_entries({"id_list": arxiv_id, "max_results": 1})
+    return entries[0][1] if entries else None
+
+
+def find_arxiv_id(doi: str) -> str | None:
+    """The arXiv ID of the paper with this DOI, if it is on arXiv. Raises if a service can't be reached.
+
+    In order: a DOI that arXiv issued itself; an arXiv record that carries the DOI, which authors add
+    once their paper is published; and last, the title from Crossref searched on arXiv, accepted only
+    when it matches word for word and the arXiv record names no other DOI.
+    """
+    if direct := arxiv_id_from_doi(doi):
+        return direct
+    for arxiv_id, found in _arxiv_entries({"search_query": f"doi:{doi}", "max_results": 3}):
+        if found.doi == doi:
+            return arxiv_id
+    published = from_crossref(doi)
+    words = _words(published.title) if published else []
+    if len(words) < MIN_TITLE_WORDS:  # too short to tell one paper from another
         return None
-    published = entry.findtext("atom:published", "", ATOM)
-    return Metadata(
-        title=_clean(entry.findtext("atom:title", "", ATOM)),
-        authors=[_split_name(_clean(a.findtext("atom:name", "", ATOM))) for a in entry.findall("atom:author", ATOM)],
-        year=int(published[:4]) if published[:4].isdigit() else None,
-        doi=normalize_doi(entry.findtext("arxiv:doi", "", ATOM)),
-    )
+    for arxiv_id, found in _arxiv_entries({"search_query": f'ti:"{" ".join(words)}"', "max_results": 5}):
+        if _words(found.title) == words and found.doi in (None, doi):
+            return arxiv_id
+    return None
 
 
 def from_crossref(doi: str) -> Metadata | None:

@@ -3,7 +3,7 @@ from unittest import mock
 import requests
 from django.test import SimpleTestCase
 
-from papers.metadata import Metadata, look_up, matches_page
+from papers.metadata import Metadata, find_arxiv_id, look_up, matches_page
 
 HIGGS_TITLE = "Observation of a new particle in the search for the Standard Model Higgs boson with the ATLAS detector at the LHC"
 HIGGS_DOI = "10.1016/j.physletb.2012.08.020"
@@ -138,3 +138,66 @@ The ATLAS Collaboration"""
     def test_empty_title(self):
         self.assertFalse(matches_page("", self.PAGE))
 
+
+
+def feed(*entries):
+    """An arXiv API answer with entries given as (arxiv_id, title, doi)."""
+    body = "".join(
+        f"<entry><id>http://arxiv.org/abs/{arxiv_id}v1</id><title>{title}</title>"
+        + (f"<arxiv:doi>{doi}</arxiv:doi>" if doi else "") + "</entry>"
+        for arxiv_id, title, doi in entries
+    )
+    return reply(text=f'<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">{body}</feed>')
+
+
+class FindArxivIdTests(SimpleTestCase):
+    DOI = "10.1109/cvpr.2016.90"
+    TITLE = "Deep Residual Learning for Image Recognition"
+
+    def find(self, *replies, doi=DOI):
+        with mock.patch("papers.metadata.requests.get", side_effect=replies) as get:
+            return find_arxiv_id(doi), get
+
+    def test_doi_issued_by_arxiv_needs_no_lookup(self):
+        found, get = self.find(doi="10.48550/arxiv.1706.03762")
+        self.assertEqual(found, "1706.03762")
+        get.assert_not_called()
+
+    def test_arxiv_record_carrying_the_doi(self):
+        found, get = self.find(feed(("1602.03837", "Observation of Gravitational Waves", self.DOI)))
+        self.assertEqual(found, "1602.03837")
+        self.assertEqual(get.call_args.kwargs["params"]["search_query"], f"doi:{self.DOI}")
+        self.assertEqual(get.call_count, 1)
+
+    def test_title_from_crossref_searched_on_arxiv(self):
+        found, get = self.find(
+            feed(),  # no arXiv record carries the DOI
+            reply(json={"message": {"title": [self.TITLE]}}),
+            feed(("1512.99999", "Deep Residual Learning for Image Recognition Revisited", None),
+                 ("1512.03385", "Deep Residual Learning for\n  Image Recognition", None)),
+        )
+        self.assertEqual(found, "1512.03385")
+        self.assertEqual(get.call_args.kwargs["params"]["search_query"], 'ti:"deep residual learning for image recognition"')
+
+    def test_same_title_with_another_doi_is_another_paper(self):
+        found, _ = self.find(
+            feed(),
+            reply(json={"message": {"title": [self.TITLE]}}),
+            feed(("1512.03385", self.TITLE, "10.1000/someone.else")),
+        )
+        self.assertIsNone(found)
+
+    def test_short_titles_are_not_searched(self):
+        found, get = self.find(feed(), reply(json={"message": {"title": ["Deep learning"]}}))
+        self.assertIsNone(found)
+        self.assertEqual(get.call_count, 2)
+
+    def test_not_on_arxiv(self):
+        found, _ = self.find(feed(), reply(json={"message": {"title": ["Highly accurate protein structure prediction with AlphaFold"]}}), feed())
+        self.assertIsNone(found)
+        found, _ = self.find(feed(), reply(404))
+        self.assertIsNone(found)
+
+    def test_unreachable_services_raise(self):
+        with self.assertRaises(requests.ConnectionError):
+            self.find(requests.ConnectionError("down"))
