@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link as RouterLink, useParams } from 'react-router-dom'
+import { Link as RouterLink, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   Alert,
   Box,
@@ -34,12 +34,25 @@ export default function PicstractPage() {
 }
 
 function PaperLoader({ slug }: { slug: string }) {
-  const [state, setState] = useState<State>({ kind: 'loading' })
+  const navigate = useNavigate()
+  const location = useLocation()
+  // Arriving from the paper's old address, the paper comes along, so it isn't loaded twice.
+  const handedOver = (location.state as { paper?: PaperData } | null)?.paper
+  const [state, setState] = useState<State>(
+    handedOver?.slug === slug ? { kind: 'ready', paper: handedOver } : { kind: 'loading' },
+  )
+  const ready = state.kind === 'ready'
 
   useEffect(() => {
+    if (ready) return
     let cancelled = false
     getPaper(slug)
-      .then((paper) => !cancelled && setState({ kind: 'ready', paper }))
+      .then((paper) => {
+        if (cancelled) return
+        // An old address, from before the title was corrected: move to the paper's current one.
+        if (paper.slug !== slug) navigate(`/p/${paper.slug}${location.hash}`, { replace: true, state: { paper } })
+        else setState({ kind: 'ready', paper })
+      })
       .catch((err) => {
         if (cancelled) return
         const message =
@@ -51,7 +64,7 @@ function PaperLoader({ slug }: { slug: string }) {
     return () => {
       cancelled = true
     }
-  }, [slug])
+  }, [slug, ready, navigate, location.hash])
 
   useEffect(() => {
     if (state.kind === 'ready') document.title = `${state.paper.title} · Picstract`
