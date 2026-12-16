@@ -12,6 +12,7 @@ from pypdf import PdfReader
 from . import grobid, llm
 from .analysis import analysis_request
 from .bibtex import make_bibtex
+from .budget import budget_available
 from .drawing import drawing_kwargs
 from .classify import Classification, classification_request
 from .identifiers import arxiv_year, find_identifiers_in_text, publication_year, title_key
@@ -241,20 +242,50 @@ def run_analysis(job: Job) -> None:
 DRAWING_ATTEMPTS = 2
 
 
+def start_redraw(paper: Paper, notes: str = "") -> Job:
+    """Queue a fresh drawing of a published paper's panels, with an admin's optional feedback.
+    The current drawings stay up until the new ones are ready. Raises ValueError with the reason
+    it can't start."""
+    from .tasks import process_job  # tasks imports this module
+
+    if paper.removed_at or not paper.is_published:
+        raise ValueError("only papers that are up on the site can be redrawn")
+    if paper.jobs.exclude(status__in=Job.FINISHED).exists():
+        raise ValueError("it is already being processed")
+    if not budget_available():
+        raise ValueError("the monthly budget is used up")
+    with transaction.atomic():
+        # A job of its own, so the spend counts towards the monthly budget like any other.
+        job = Job.objects.create(sha256="0" * 64, size_bytes=0, page_count=0, client_hash="redraw",
+                                 original_filename="(redraw)", paper=paper, status=Job.Status.ILLUSTRATING,
+                                 redraw=True, redraw_notes=notes.strip())
+        transaction.on_commit(lambda: process_job.delay(str(job.id)))
+    return job
+
+
 def run_illustration(job: Job, redraw: bool = False) -> None:
     """Illustration stage: Claude draws the three panels together as SVG, then the paper is
     published. All three are drawn in one go so they share characters and setting, and a
     drawing that fails our SVG checks is drawn again once before the job fails. `redraw`
     replaces drawings a paper already has."""
     paper = job.paper
+    redraw = redraw or job.redraw
     if redraw or paper.panels.filter(image="").exists():
         panels = {panel.kind: panel for panel in paper.panels.all()}
+        current = None
+        if job.redraw_notes:
+            # The feedback is about these drawings, so the illustrator sees them.
+            current = {}
+            for kind, panel in panels.items():
+                if panel.image:
+                    with panel.image.open("rb") as f:
+                        current[kind] = f.read().decode()
         for attempt in range(1, DRAWING_ATTEMPTS + 1):
             response = llm.parse(
                 model=settings.DRAWING_MODEL,
                 on_cost=lambda cost: charge(job, cost),
                 fallbacks=True,
-                **drawing_kwargs(paper.analysis, paper.title, settings.DRAWING_EFFORT),
+                **drawing_kwargs(paper.analysis, paper.title, settings.DRAWING_EFFORT, job.redraw_notes, current),
             )
             try:
                 drawings = {kind: clean_svg(getattr(response.parsed, kind)) for kind in panels}

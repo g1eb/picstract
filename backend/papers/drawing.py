@@ -99,8 +99,9 @@ class Drawings(BaseModel):
     what: str = Field(description="The What? panel as one complete <svg> element")
 
 
-def drawing_request(analysis: dict, title: str) -> str:
-    """The story the illustrator draws from: the panels' words and scene briefs, never the paper."""
+def drawing_request(analysis: dict, title: str, notes: str = "", current: dict[str, str] | None = None) -> str:
+    """The story the illustrator draws from: the panels' words and scene briefs, never the paper.
+    With notes, an editor's feedback on the current drawings, which come along to be corrected."""
     parts = [f"Paper: {title}", f"Shared look: {analysis.get('visual_style', '')}"]
     for kind, label in (("why", "Why?"), ("how", "How?"), ("what", "What?")):
         panel = analysis.get(kind, {})
@@ -109,16 +110,25 @@ def drawing_request(analysis: dict, title: str) -> str:
             f"{label} panel\nHeadline: {panel.get('headline', '')}\nCaption: {panel.get('caption', '')}\n"
             f"Key points:\n{points}\nScene brief: {panel.get('scene', '')}"
         )
-    parts.append("Draw the three panels.")
+    if notes and current:
+        parts.append("Our editor reviewed the current drawings of these panels and asks for changes:\n"
+                     f"<feedback>\n{notes.strip()}\n</feedback>")
+        parts += [f"<current_{kind}>\n{markup}\n</current_{kind}>" for kind, markup in current.items()]
+        parts.append("Draw the three panels again. Keep what works in the current drawings (the characters, "
+                     "setting, colours and layout) and fix what the feedback asks for, checking each panel "
+                     "for the same kind of problem.")
+    else:
+        parts.append("Draw the three panels.")
     return "\n\n".join(parts)
 
 
-def drawing_kwargs(analysis: dict, title: str, effort: str) -> dict:
+def drawing_kwargs(analysis: dict, title: str, effort: str, notes: str = "",
+                   current: dict[str, str] | None = None) -> dict:
     """Keyword arguments for llm.parse()."""
     return {
         "max_tokens": 64000,
         "output_config": {"effort": effort},
         "system": system_prompt(),
-        "messages": [{"role": "user", "content": drawing_request(analysis, title)}],
+        "messages": [{"role": "user", "content": drawing_request(analysis, title, notes, current)}],
         "output_format": Drawings,
     }

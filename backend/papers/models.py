@@ -147,6 +147,9 @@ class Job(models.Model):
     # so we never keep a copy of the paper's text beyond processing.
     extracted = models.JSONField(default=dict, blank=True)
     classification = models.JSONField(default=dict, blank=True)  # screening result, kept for review
+    # A redraw started by an admin: only the drawing step runs, on a paper that is already up.
+    redraw = models.BooleanField(default=False)
+    redraw_notes = models.TextField(blank=True)  # the admin's feedback on the current drawings
 
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)

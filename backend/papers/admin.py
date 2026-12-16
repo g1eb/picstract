@@ -1,4 +1,8 @@
 from django.contrib import admin, messages
+from django.template.response import TemplateResponse
+
+from .budget import ESTIMATED_JOB_COST_USD
+from .pipeline import start_redraw
 
 from .models import DocumentHash, Job, Panel, Paper
 
@@ -15,7 +19,29 @@ class PaperAdmin(admin.ModelAdmin):
     search_fields = ["title", "doi", "arxiv_id", "slug"]
     readonly_fields = ["slug", "removed_at", "created_at", "updated_at"]
     inlines = [PanelInline]
-    actions = ["remove_papers", "allow_papers_again"]
+    actions = ["redraw_papers", "remove_papers", "allow_papers_again"]
+
+    @admin.action(description="Redraw the panels (with optional feedback)…")
+    def redraw_papers(self, request, queryset):
+        if "apply" not in request.POST:
+            return TemplateResponse(request, "admin/papers/paper/redraw.html", {
+                **self.admin_site.each_context(request),
+                "title": "Redraw the panels",
+                "opts": self.model._meta,
+                "papers": queryset,
+                "minutes": "3 to 5",
+                "estimate": f"{ESTIMATED_JOB_COST_USD * queryset.count():.2f}",
+            })
+        notes = request.POST.get("notes", "")
+        for paper in queryset:
+            try:
+                start_redraw(paper, notes)
+            except ValueError as exc:
+                self.message_user(request, f"Not redrawn: {paper.title[:60]}: {exc}.", messages.WARNING)
+            else:
+                self.message_user(request, f"Redrawing: {paper.title[:60]}. Follow it under Jobs; the new "
+                                           "drawings appear on the site when it's done.", messages.SUCCESS)
+        return None
 
     @admin.action(description="Remove from Picstract (hide, delete the drawings, refuse new uploads of it)")
     def remove_papers(self, request, queryset):
@@ -40,8 +66,8 @@ class PaperAdmin(admin.ModelAdmin):
 
 @admin.register(Job)
 class JobAdmin(admin.ModelAdmin):
-    list_display = ["id", "status", "original_filename", "page_count", "cost_usd", "created_at"]
-    list_filter = ["status", "error_code"]
+    list_display = ["id", "status", "paper", "redraw", "original_filename", "cost_usd", "created_at"]
+    list_filter = ["status", "redraw", "error_code"]
     search_fields = ["id", "sha256", "original_filename"]
     readonly_fields = ["id", "sha256", "client_hash", "created_at", "updated_at", "finished_at"]
 
