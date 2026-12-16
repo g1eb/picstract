@@ -134,6 +134,26 @@ class JobCreateTests(TestCase):
         self.assertEqual(response.status_code, 429)
         self.assertEqual(response.json()["error_code"], "rate_limited")
 
+    def test_staff_signed_in_to_the_admin_skip_the_daily_limit(self, delay):
+        self.client.force_login(User.objects.create_user("editor", password="pw", is_staff=True))
+        for pages in range(1, 6):
+            self.assertEqual(self.post(make_pdf_bytes(pages=pages)).status_code, 202)
+
+    def test_signed_in_non_staff_still_have_the_daily_limit(self, delay):
+        self.client.force_login(User.objects.create_user("someone", password="pw"))
+        for pages in range(1, 4):
+            self.post(make_pdf_bytes(pages=pages))
+        self.assertEqual(self.post(make_pdf_bytes(pages=4)).status_code, 429)
+
+    @override_settings(MONTHLY_BUDGET_USD=1)
+    def test_staff_still_have_the_monthly_budget(self, delay):
+        self.client.force_login(User.objects.create_user("editor", password="pw", is_staff=True))
+        Job.objects.create(
+            sha256="0" * 64, size_bytes=1, page_count=1, client_hash="other",
+            status=Job.Status.DONE, cost_usd=Decimal("0.90"),
+        )
+        self.assertEqual(self.post(make_pdf_bytes()).status_code, 503)
+
     def test_duplicates_do_not_count_towards_limit(self, delay):
         data = make_pdf_bytes()
         for _ in range(5):

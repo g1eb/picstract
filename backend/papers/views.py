@@ -3,6 +3,7 @@ import hmac
 from datetime import timedelta
 
 from django.conf import settings
+from django.contrib.auth import get_user
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.utils import timezone
@@ -26,6 +27,16 @@ def client_hash(request) -> str:
     """HMAC of the client's IP (honours REST_FRAMEWORK NUM_PROXIES). The raw IP is never stored."""
     ident = BaseThrottle().get_ident(request) or "unknown"
     return hmac.new(settings.SECRET_KEY.encode(), ident.encode(), hashlib.sha256).hexdigest()
+
+
+def is_staff(request) -> bool:
+    """Whether the browser is signed in to the Django admin as staff.
+
+    DRF authentication is switched off (see settings), and DRF then replaces the request's user
+    with an anonymous one, so look the session user up directly.
+    """
+    user = get_user(request._request)
+    return user.is_active and user.is_staff
 
 
 def error(code: str, message: str, http_status: int) -> Response:
@@ -106,10 +117,15 @@ class JobCreateView(APIView):
         if previous:
             return Response(JobSerializer(previous).data, status=status.HTTP_200_OK)
 
-        # 3. Per-client limit, counting only uploads that create new work.
+        # 3. Per-client limit, counting only uploads that create new work. Staff signed in to the
+        # admin skip it, so they can stock the gallery; the monthly budget below still applies.
         client = client_hash(request)
         since = timezone.now() - timedelta(days=1)
-        if Job.objects.filter(client_hash=client, created_at__gte=since).count() >= settings.UPLOADS_PER_CLIENT_PER_DAY:
+        if (
+            not is_staff(request)
+            and Job.objects.filter(client_hash=client, created_at__gte=since).count()
+            >= settings.UPLOADS_PER_CLIENT_PER_DAY
+        ):
             return error(
                 "rate_limited",
                 f"You can submit {settings.UPLOADS_PER_CLIENT_PER_DAY} new papers per day. Try again tomorrow.",
