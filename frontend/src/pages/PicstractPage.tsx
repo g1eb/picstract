@@ -60,6 +60,18 @@ function PaperLoader({ slug }: { slug: string }) {
     }
   }, [state])
 
+  // An unlisted paper is only for people who have its link, so ask search engines to leave it out even
+  // if the link is posted somewhere public. Google reads tags added by JavaScript.
+  const unlisted = state.kind === 'ready' && state.paper.visibility === 'unlisted'
+  useEffect(() => {
+    if (!unlisted) return
+    const robots = document.createElement('meta')
+    robots.name = 'robots'
+    robots.content = 'noindex'
+    document.head.appendChild(robots)
+    return () => robots.remove()
+  }, [unlisted])
+
   if (state.kind === 'loading') {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', py: 10 }}>
