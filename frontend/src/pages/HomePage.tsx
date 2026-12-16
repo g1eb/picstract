@@ -1,4 +1,5 @@
 import { Box, Stack, Typography } from '@mui/material'
+import FeaturedPapers from '../components/FeaturedPapers.tsx'
 import ThreePanels from '../components/ThreePanels.tsx'
 import { useSearchParams } from 'react-router-dom'
 import UploadBox from '../components/UploadBox.tsx'
@@ -23,6 +24,8 @@ export default function HomePage() {
       </Box>
 
       {closed && status ? <UploadsClosed status={status} /> : <UploadBox />}
+
+      <FeaturedPapers />
 
       <ThreePanels />
     </Stack>

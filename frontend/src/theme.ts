@@ -105,3 +105,10 @@ export const theme = createTheme({
     MuiAlert: { styleOverrides: { root: { borderRadius: 14 } } },
   },
 })
+
+/** One column on phones, two on tablets, three on wide screens. */
+export const cardGrid = {
+  display: 'grid',
+  gap: 3,
+  gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)' },
+} as const
