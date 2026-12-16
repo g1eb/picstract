@@ -70,8 +70,23 @@ export interface PaperCard {
   year: number | null
   venue: string
   field: string
+  category: string
   one_liner: string
   panels: Panel[]
+}
+
+export interface Category {
+  value: string
+  label: string
+  count: number
+}
+
+export type GallerySort = 'recent' | 'popular' | 'year'
+
+export interface GalleryQuery {
+  q?: string
+  category?: string
+  sort?: GallerySort
 }
 
 export interface Paper extends Omit<PaperCard, 'one_liner'> {
@@ -152,6 +167,18 @@ export function listFeaturedPapers(): Promise<PaperCard[]> {
   return request<PaperCard[]>('/api/papers/featured/')
 }
 
-export function listPapers(url = '/api/papers/'): Promise<Page<PaperCard>> {
-  return request<Page<PaperCard>>(url)
+/** The gallery, searched, filtered and sorted. Pass a page's `next` URL to load more. */
+export function listPapers(query: GalleryQuery | string = {}): Promise<Page<PaperCard>> {
+  if (typeof query === 'string') return request<Page<PaperCard>>(query)
+  const params = new URLSearchParams()
+  if (query.q?.trim()) params.set('q', query.q.trim())
+  if (query.category) params.set('category', query.category)
+  if (query.sort && query.sort !== 'recent') params.set('sort', query.sort)
+  const search = params.toString()
+  return request<Page<PaperCard>>(`/api/papers/${search ? `?${search}` : ''}`)
+}
+
+/** The categories that have papers in the gallery, biggest first. */
+export function listCategories(): Promise<Category[]> {
+  return request<Category[]>('/api/papers/categories/')
 }
