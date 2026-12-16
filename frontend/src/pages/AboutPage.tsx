@@ -41,6 +41,34 @@ export default function AboutPage() {
         </Alert>
       </Box>
 
+      <Section title="What happens to an uploaded paper">
+        <Typography sx={{ mb: 1.5, font: 'inherit' }}>
+          Your PDF is read on Picstract's own server to pull out its text. The file itself is deleted as soon as that
+          is done, and the extracted text once the Picstract is finished.
+        </Typography>
+        <Typography sx={{ mb: 1.5, font: 'inherit' }}>
+          That text is sent to Anthropic, the company behind Claude, which writes the story and draws the panels.
+          Anthropic handles it under its{' '}
+          <Link href="https://www.anthropic.com/legal/commercial-terms" target="_blank" rel="noopener">
+            commercial terms
+          </Link>
+          , which don't let it train its models on what we send.
+        </Typography>
+        <Typography sx={{ mb: 1.5, font: 'inherit' }}>
+          What stays is the Picstract: the paper's title, authors, year, journal, abstract and identifiers, the story
+          with its short quotations from the paper, and the three drawings. A fingerprint of the file is kept too, so
+          the same PDF uploaded again opens the existing Picstract.
+        </Typography>
+        <Typography sx={{ font: 'inherit' }}>
+          Papers with a DOI or arXiv ID are added to the public gallery. Any other paper gets an unlisted page: it
+          isn't in the gallery or its search, but anyone with the link can open it.
+        </Typography>
+        <Alert severity="warning" sx={{ fontSize: '1rem', mt: 2 }}>
+          Please don't upload confidential or unpublished manuscripts, or papers under review, unless you have
+          permission to share them.
+        </Alert>
+      </Section>
+
       <Section title="Privacy">
         No tracking cookies and no analytics scripts. Visit statistics come from the server's own logs.
       </Section>
@@ -63,7 +91,9 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <Typography id={id} variant="h5" component="h2" sx={{ fontWeight: 700, mb: 1 }}>
         {title}
       </Typography>
-      <Typography sx={{ fontSize: '1.05rem', lineHeight: 1.7 }}>{children}</Typography>
+      <Typography component="div" sx={{ fontSize: '1.05rem', lineHeight: 1.7 }}>
+        {children}
+      </Typography>
     </Box>
   )
 }
