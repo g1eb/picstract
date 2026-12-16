@@ -243,7 +243,7 @@ export default function UploadBox() {
           )}
           <UploadFileOutlined sx={{ fontSize: 48, color: 'text.secondary' }} />
           <Box>
-            <Typography variant="h6">Drop a research PDF here</Typography>
+            <Typography variant="h6">Drop a research article PDF here</Typography>
             <Typography variant="body2" color="text.secondary">
               Full research articles, up to {MAX_UPLOAD_MB} MB. We delete the PDF once it has been read.
             </Typography>
