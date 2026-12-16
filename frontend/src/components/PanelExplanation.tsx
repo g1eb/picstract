@@ -14,7 +14,7 @@ export default function PanelExplanation({ panel, analysis }: Props) {
   const color = panelColors[panel.kind]
   const keyPoints = analysis?.key_points ?? []
   const evidence = analysis?.evidence ?? []
-  const [quotesOpen, setQuotesOpen] = useState(true)
+  const [quotesOpen, setQuotesOpen] = useState(false) // closed, so the page isn't crowded with text
   const quotesId = useId()
 
   return (
