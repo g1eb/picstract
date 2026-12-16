@@ -74,6 +74,7 @@ class RemovalTests(TestCase):
         with (
             mock.patch("papers.pipeline.grobid.process_fulltext", return_value=make_tei()),
             mock.patch("papers.tasks.pipeline.run_classification") as classify,
+            mock.patch("papers.pipeline.metadata.look_up", return_value=None),
         ):
             process_job.apply(args=[str(job.id)])
         job.refresh_from_db()

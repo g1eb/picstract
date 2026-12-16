@@ -9,7 +9,7 @@ from django.db.models import F, Q
 from django.utils import timezone
 from pypdf import PdfReader
 
-from . import grobid, llm
+from . import grobid, llm, metadata
 from .analysis import analysis_request
 from .bibtex import make_bibtex
 from .budget import budget_available
@@ -101,6 +101,21 @@ def find_existing_paper(parsed: ParsedPaper, key: str) -> Paper | None:
     return None
 
 
+def use_metadata(parsed: ParsedPaper, found: metadata.Metadata | None, first_page: str) -> None:
+    """Prefer what arXiv and Crossref know about the paper to what GROBID read off the page, provided
+    the title they give is the one printed on it."""
+    if not found:
+        return
+    if not metadata.matches_page(found.title, first_page):
+        logger.info("Looked-up title %r isn't on the first page; keeping GROBID's", found.title[:60])
+        return
+    parsed.title = found.title
+    parsed.authors = found.authors or parsed.authors
+    parsed.venue = found.venue or parsed.venue
+    parsed.year = found.year or parsed.year
+    parsed.doi = parsed.doi or found.doi
+
+
 def run_parsing(job: Job) -> None:
     """GROBID stage: extract, validate structure, deduplicate, create the Paper, delete the PDF."""
     job.status = Job.Status.PARSING
@@ -116,6 +131,9 @@ def run_parsing(job: Job) -> None:
         doi, arxiv = find_identifiers_in_text(first_page)
         parsed.doi = parsed.doi or doi
         parsed.arxiv_id = parsed.arxiv_id or arxiv
+
+    if parsed.doi or parsed.arxiv_id:
+        use_metadata(parsed, metadata.look_up(parsed.doi, parsed.arxiv_id), first_page)
 
     parsed.year = publication_year(parsed.year, first_page, timezone.now().year)
 

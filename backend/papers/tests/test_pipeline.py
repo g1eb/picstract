@@ -6,6 +6,7 @@ from django.core.files.base import ContentFile
 from django.test import TestCase, override_settings
 
 from papers.grobid import GrobidRejected, GrobidUnavailable
+from papers.metadata import Metadata
 from papers.models import DocumentHash, Job, Paper
 from papers.tasks import process_job
 
@@ -28,12 +29,13 @@ class ParsingStageTests(TestCase):
         job.save()
         return job
 
-    def run_job(self, job: Job, tei: str | None = None, **grobid_mock) -> Job:
+    def run_job(self, job: Job, tei: str | None = None, found=None, **grobid_mock) -> Job:
         if tei is not None:
             grobid_mock = {"return_value": tei}
         with (
             mock.patch("papers.pipeline.grobid.process_fulltext", **grobid_mock),
             mock.patch("papers.tasks.pipeline.run_classification"),  # covered in test_classify
+            mock.patch("papers.pipeline.metadata.look_up", return_value=found),  # covered in test_metadata
         ):
             process_job.apply(args=[str(job.id)])
         job.refresh_from_db()
@@ -70,6 +72,41 @@ class ParsingStageTests(TestCase):
         job = self.run_job(self.make_job(), make_tei(doi=None, arxiv="arXiv:1706.03762v7", year="2023-08-02"))
         self.assertEqual(job.paper.year, 2017)
         self.assertIn("{lovelace2017sleep,", job.paper.bibtex)
+
+    def test_looked_up_details_replace_what_grobid_read(self):
+        # GROBID took the institution's banner for the title, as it did with the Higgs boson paper.
+        pdf = make_pdf_bytes(text="arXiv:1207.7214v2 EUROPEAN ORGANISATION FOR NUCLEAR RESEARCH (CERN) "
+                                  "Observation of a New Particle in the Search for the Higgs Boson")
+        found = Metadata(
+            title="Observation of a new particle in the search for the Higgs boson",
+            authors=[{"first": "", "last": "ATLAS Collaboration"}],
+            year=2012, venue="Physics Letters B", doi="10.1016/j.physletb.2012.08.020",
+        )
+        tei = make_tei(title="EUROPEAN ORGANISATION FOR NUCLEAR RESEARCH (CERN)", doi=None, year="2013")
+        job = self.run_job(self.make_job(pdf=pdf), tei, found=found)
+
+        paper = job.paper
+        self.assertEqual(paper.title, "Observation of a new particle in the search for the Higgs boson")
+        self.assertEqual(paper.authors, [{"first": "", "last": "ATLAS Collaboration"}])
+        self.assertEqual((paper.year, paper.venue), (2012, "Physics Letters B"))
+        self.assertEqual((paper.doi, paper.arxiv_id), ("10.1016/j.physletb.2012.08.020", "1207.7214"))
+        self.assertTrue(paper.slug.startswith("observation-of-a-new-particle"))
+        self.assertIn("title = {{Observation of a new particle", paper.bibtex)
+        self.assertIn("journal = {Physics Letters B}", paper.bibtex)
+
+    def test_looked_up_title_not_on_the_page_is_ignored(self):
+        found = Metadata(title="Attention is all you need", year=2017, venue="NeurIPS")
+        job = self.run_job(self.make_job(), make_tei(), found=found)
+        self.assertEqual(job.paper.title, "Sleep Strengthens Spatial Memory in Adult Mice")
+        self.assertEqual(job.paper.year, 2024)
+        self.assertNotEqual(job.paper.venue, "NeurIPS")
+
+    def test_no_lookup_without_identifiers(self):
+        with mock.patch("papers.pipeline.metadata.look_up") as look_up:
+            with mock.patch("papers.pipeline.grobid.process_fulltext", return_value=make_tei(doi=None)), \
+                 mock.patch("papers.tasks.pipeline.run_classification"):
+                process_job.apply(args=[str(self.make_job().id)])
+        look_up.assert_not_called()
 
     def test_published_duplicate_by_doi_finishes_for_free(self):
         existing = Paper.objects.create(title="Sleep paper", doi="10.1000/sleep.2024.1", is_published=True)
