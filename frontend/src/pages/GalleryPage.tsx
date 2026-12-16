@@ -22,6 +22,8 @@ import { cardGrid, ink, paper as paperColors } from '../theme.ts'
 interface Results {
   key: string | null
   papers: PaperCard[]
+  /** Where the papers that arrived last begin, so only those make an entrance. */
+  arrived: number
   count: number | null
   next: string | null
   error: boolean
@@ -59,9 +61,9 @@ export default function GalleryPage() {
   // What's on screen, and which search it answers; while that differs from the address bar, a newer
   // search is on its way.
   const key = `${q}|${category}|${sort}`
-  const [shown, setShown] = useState<Results>({ key: null, papers: [], count: null, next: null, error: false })
+  const [shown, setShown] = useState<Results>({ key: null, papers: [], arrived: 0, count: null, next: null, error: false })
   const [loadingMore, setLoadingMore] = useState(false)
-  const { papers, count, next, error } = shown
+  const { papers, arrived, count, next, error } = shown
   const loading = shown.key !== key || loadingMore
 
   const update = (changes: Record<string, string>) =>
@@ -98,7 +100,7 @@ export default function GalleryPage() {
     let cancelled = false
     listPapers({ q, category, sort })
       .then((page) => {
-        if (!cancelled) setShown({ key, papers: page.results, count: page.count, next: page.next, error: false })
+        if (!cancelled) setShown({ key, papers: page.results, arrived: 0, count: page.count, next: page.next, error: false })
       })
       .catch(() => {
         if (!cancelled) setShown((current) => ({ ...current, key, error: true }))
@@ -112,7 +114,13 @@ export default function GalleryPage() {
     setLoadingMore(true)
     listPapers(url)
       .then((page) =>
-        setShown((current) => ({ ...current, papers: [...current.papers, ...page.results], next: page.next, error: false })),
+        setShown((current) => ({
+          ...current,
+          papers: [...current.papers, ...page.results],
+          arrived: current.papers.length,
+          next: page.next,
+          error: false,
+        })),
       )
       .catch(() => setShown((current) => ({ ...current, error: true })))
       .finally(() => setLoadingMore(false))
@@ -230,9 +238,13 @@ export default function GalleryPage() {
         </Stack>
       )}
 
-      <Box sx={{ ...cardGrid, opacity: loading && papers.length ? 0.5 : 1, transition: 'opacity 150ms' }}>
-        {papers.map((paper) => (
-          <GalleryCard key={paper.slug} paper={paper} />
+      {/* A new search or filter starts a fresh grid, so its cards come in anew even when some were already shown. */}
+      <Box
+        key={shown.key ?? ''}
+        sx={{ ...cardGrid, opacity: loading && papers.length ? 0.5 : 1, transition: 'opacity 150ms' }}
+      >
+        {papers.map((paper, index) => (
+          <GalleryCard key={paper.slug} paper={paper} order={Math.max(0, index - arrived)} />
         ))}
       </Box>
 
