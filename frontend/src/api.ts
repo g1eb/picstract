@@ -15,6 +15,7 @@ export interface Job {
   id: string | null // null when the upload matched a paper that's already published
   status: JobStatus
   paper_slug: string | null
+  paper_title: string | null
   error_code: string
   error_message: string
 }
@@ -152,6 +153,15 @@ export function uploadPaper(file: File, turnstileToken: string): Promise<Job> {
   form.append('turnstile_token', turnstileToken)
   form.append('file', file)
   return request<Job>('/api/jobs/', { method: 'POST', body: form })
+}
+
+/** Submit a paper by its arXiv link instead of uploading the PDF. Answers like an upload. */
+export function submitArxivLink(url: string, turnstileToken: string): Promise<Job> {
+  return request<Job>('/api/jobs/arxiv/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url, turnstile_token: turnstileToken }),
+  })
 }
 
 export function getJob(id: string): Promise<Job> {
