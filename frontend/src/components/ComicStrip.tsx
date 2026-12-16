@@ -19,6 +19,8 @@ export default function ComicStrip({ panels }: { panels: Panel[] }) {
         display: 'grid',
         gap: { xs: 1.5, md: 2 },
         gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' },
+        // On paper the strip is always three panels side by side, as on a wide screen.
+        '@media print': { gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', p: '10px', breakInside: 'avoid' },
       }}
     >
       {panels.map((panel) => (
@@ -41,6 +43,8 @@ function ComicPanel({ panel }: { panel: Panel }) {
         border: `3px solid ${ink.main}`,
         borderRadius: '3px',
         overflow: 'hidden',
+        // Printed even if the panels' entrance animation has not finished yet.
+        '@media print': { opacity: '1 !important', transform: 'none !important' },
       }}
     >
       <Box sx={{ aspectRatio: '1 / 1', borderBottom: `3px solid ${ink.main}` }}>
@@ -81,6 +85,7 @@ function ComicPanel({ panel }: { panel: Panel }) {
           fontWeight: 700,
           fontSize: '1.2rem',
           lineHeight: 1.2,
+          '@media print': { fontSize: '0.95rem', px: 1, py: 1 },
         }}
       >
         {panel.headline}

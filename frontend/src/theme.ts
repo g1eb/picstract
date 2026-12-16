@@ -59,6 +59,16 @@ export const theme = createTheme({
     button: { fontWeight: 800, textTransform: 'none', fontSize: '0.95rem' },
   },
   components: {
+    MuiCssBaseline: {
+      styleOverrides: {
+        // Printed pages keep their colours (the panel labels and bands), on A4 or Letter alike.
+        '@page': { margin: '12mm' },
+        // Everything is sized in rem, so a smaller root size scales the whole page down to fit paper.
+        '@media print': {
+          html: { printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact', fontSize: '12px' },
+        },
+      },
+    },
     MuiPaper: {
       defaultProps: { variant: 'outlined' },
       styleOverrides: {

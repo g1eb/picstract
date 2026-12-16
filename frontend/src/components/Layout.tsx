@@ -29,8 +29,18 @@ function Logo() {
 
 export default function Layout() {
   return (
-    <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', bgcolor: paper.body }}>
-      <PaperPlanes />
+    <Box
+      sx={{
+        minHeight: '100vh',
+        display: 'flex',
+        flexDirection: 'column',
+        bgcolor: paper.body,
+        '@media print': { bgcolor: '#fff', minHeight: 0 },
+      }}
+    >
+      <Box sx={{ displayPrint: 'none' }}>
+        <PaperPlanes />
+      </Box>
 
       <Box component="header" sx={{ ...band, borderBottom: `3px solid ${paper.edge}` }}>
         <Container maxWidth="lg" sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 1.25 }}>
@@ -45,16 +55,16 @@ export default function Layout() {
               Picstract
             </Typography>
           </Link>
-          <Button component={RouterLink} to="/gallery" variant="text">
+          <Button component={RouterLink} to="/gallery" variant="text" sx={{ displayPrint: 'none' }}>
             Gallery
           </Button>
-          <Button component={RouterLink} to="/" variant="contained" sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>
+          <Button component={RouterLink} to="/" variant="contained" sx={{ display: { xs: 'none', sm: 'inline-flex' }, displayPrint: 'none' }}>
             Upload a paper
           </Button>
         </Container>
       </Box>
 
-      <Container component="main" maxWidth="lg" sx={{ flexGrow: 1, py: { xs: 4, md: 6 }, position: 'relative', zIndex: 1 }}>
+      <Container component="main" maxWidth="lg" sx={{ flexGrow: 1, py: { xs: 4, md: 6 }, position: 'relative', zIndex: 1, '@media print': { py: 3 } }}>
         <Outlet />
       </Container>
 

@@ -113,7 +113,7 @@ function PaperView({ paper }: { paper: PaperData }) {
             {analysis.one_liner}
           </Typography>
         )}
-        <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
+        <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center', displayPrint: 'none' }}>
           {originalUrl && (
             <Button variant="contained" href={originalUrl} target="_blank" rel="noopener" endIcon={<OpenInNew />}>
               Read the original paper
@@ -137,6 +137,12 @@ function PaperView({ paper }: { paper: PaperData }) {
         </Stack>
       </Stack>
 
+      {/* Buttons do nothing on paper: print where the paper and this page can be found instead. */}
+      <Typography variant="body2" sx={{ display: 'none', displayPrint: 'block', mt: -3 }}>
+        {originalUrl && <>Original paper: {originalUrl} · </>}
+        picstract.com/p/{paper.slug}
+      </Typography>
+
       <ComicStrip panels={paper.panels} />
 
       <Box component="section" sx={{ pt: { xs: 2, md: 4 } }}>
@@ -148,7 +154,14 @@ function PaperView({ paper }: { paper: PaperData }) {
         <Typography color="text.secondary" sx={{ textAlign: 'center', mt: -2, mb: 4 }}>
           What each panel stands for, with the sentences from the paper behind it.
         </Typography>
-        <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' } }}>
+        <Box
+          sx={{
+            display: 'grid',
+            gap: 3,
+            gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' },
+            '@media print': { gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px', alignItems: 'start' },
+          }}
+        >
           {paper.panels.map((panel) => (
             <PanelExplanation key={panel.kind} panel={panel} analysis={analysis[panel.kind]} />
           ))}
@@ -202,7 +215,14 @@ function PaperView({ paper }: { paper: PaperData }) {
           </Typography>
           <Paper
             component="pre"
-            sx={{ p: 2, m: 0, overflowX: 'auto', fontSize: '0.85rem', fontFamily: 'ui-monospace, monospace' }}
+            sx={{
+              p: 2,
+              m: 0,
+              overflowX: 'auto',
+              fontSize: '0.85rem',
+              fontFamily: 'ui-monospace, monospace',
+              '@media print': { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
+            }}
           >
             {paper.bibtex}
           </Paper>

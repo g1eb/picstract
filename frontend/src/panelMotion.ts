@@ -48,7 +48,14 @@ export function animatePanel(root: HTMLElement): () => void {
     animations.forEach((a) => (entry.isIntersecting ? a.resume() : a.pause()))
   })
   observer.observe(root)
+  // A printout shows every drawing at rest: eyes open, nothing half-faded.
+  const rest = () => animations.forEach((a) => a.pause(0))
+  const resume = () => animations.forEach((a) => a.resume())
+  window.addEventListener('beforeprint', rest)
+  window.addEventListener('afterprint', resume)
   return () => {
+    window.removeEventListener('beforeprint', rest)
+    window.removeEventListener('afterprint', resume)
     observer.disconnect()
     animations.forEach((a) => a.kill())
   }
