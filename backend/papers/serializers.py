@@ -5,10 +5,11 @@ from .models import Job, Panel, Paper
 
 class JobSerializer(serializers.ModelSerializer):
     paper_slug = serializers.SlugRelatedField(source="paper", slug_field="slug", read_only=True)
+    paper_title = serializers.CharField(source="paper.title", read_only=True, default=None)
 
     class Meta:
         model = Job
-        fields = ["id", "status", "paper_slug", "error_code", "error_message", "created_at"]
+        fields = ["id", "status", "paper_slug", "paper_title", "error_code", "error_message", "created_at"]
         read_only_fields = fields
 
 

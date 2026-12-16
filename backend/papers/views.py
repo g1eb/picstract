@@ -8,6 +8,7 @@ from django.conf import settings
 from django.contrib.auth import get_user
 from django.core.cache import caches
 from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import transaction
 from django.db.models import Count, F, Q, TextField
 from django.db.models.functions import Cast
@@ -21,9 +22,11 @@ from rest_framework.response import Response
 from rest_framework.throttling import BaseThrottle
 from rest_framework.views import APIView
 
-from . import turnstile
+from . import metadata, turnstile
+from .arxiv import ArxivPdfError, fetch_pdf
 from .budget import budget_available, next_month_start
 from .categories import Category
+from .identifiers import arxiv_id_from_link
 from .models import REMOVED_MESSAGE, DocumentHash, Job, Paper
 from .serializers import JobSerializer, PaperDetailSerializer, PaperListSerializer
 from .tasks import process_job
@@ -113,7 +116,7 @@ def accept_pdf(request, file) -> Response:
     ).first()
     if known:
         return Response(
-            {"id": None, "status": Job.Status.DONE, "paper_slug": known.paper.slug},
+            {"id": None, "status": Job.Status.DONE, "paper_slug": known.paper.slug, "paper_title": known.paper.title},
             status=status.HTTP_200_OK,
         )
 
@@ -174,6 +177,46 @@ class JobCreateView(APIView):
         if file is None:
             return error("no_file", "Attach a PDF as the 'file' field.", status.HTTP_400_BAD_REQUEST)
         return accept_pdf(request, file)
+
+
+class ArxivJobCreateView(APIView):
+    """Submit an arXiv link instead of uploading the PDF. Returns what an upload would, once the link is
+    known to lead to a paper; the PDF is then fetched from arXiv and goes through the same checks."""
+
+    def post(self, request):
+        if refusal := check_human(request):
+            return refusal
+        arxiv_id = arxiv_id_from_link(str(request.data.get("url", "")))
+        if not arxiv_id:
+            return error("not_arxiv", "Paste a link to a paper on arXiv, like https://arxiv.org/abs/1706.03762.",
+                         status.HTTP_400_BAD_REQUEST)
+
+        # Already here: answer without asking arXiv anything.
+        paper = Paper.objects.filter(arxiv_id=arxiv_id).first()
+        if paper and paper.removed_at:
+            return error("removed", REMOVED_MESSAGE, status.HTTP_403_FORBIDDEN)
+        if paper and paper.is_published:
+            return Response(
+                {"id": None, "status": Job.Status.DONE, "paper_slug": paper.slug, "paper_title": paper.title},
+                status=status.HTTP_200_OK,
+            )
+
+        try:
+            found = metadata.from_arxiv(arxiv_id)
+        except Exception:
+            logger.warning("arXiv lookup failed for %s", arxiv_id, exc_info=True)
+            return error("arxiv_unavailable", "We couldn't reach arXiv. Please try again later.",
+                         status.HTTP_503_SERVICE_UNAVAILABLE)
+        if not found:
+            return error("arxiv_not_found", "We couldn't find that paper on arXiv. Check the link and try again.",
+                         status.HTTP_404_NOT_FOUND)
+
+        try:
+            pdf = fetch_pdf(arxiv_id)
+        except ArxivPdfError as exc:
+            codes = {"too_large": 413, "no_pdf": 404}
+            return error(exc.code, exc.message, codes.get(exc.code, status.HTTP_503_SERVICE_UNAVAILABLE))
+        return accept_pdf(request, SimpleUploadedFile(f"arXiv-{arxiv_id}.pdf", pdf, "application/pdf"))
 
 
 class JobDetailView(RetrieveAPIView):
