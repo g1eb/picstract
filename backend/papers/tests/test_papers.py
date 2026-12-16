@@ -1,3 +1,4 @@
+from django.core.cache import caches
 from django.test import TestCase
 from django.urls import reverse
 
@@ -61,3 +62,39 @@ class PaperDetailTests(TestCase):
         paper = make_paper(is_published=False)
         response = self.client.get(reverse("paper-detail", args=[paper.slug]))
         self.assertEqual(response.status_code, 404)
+
+
+class OldSlugTests(TestCase):
+    def setUp(self):
+        caches["views"].clear()
+
+    def test_renewed_slug_follows_the_corrected_title(self):
+        paper = make_paper(title="EUROPEAN ORGANISATION FOR NUCLEAR RESEARCH (CERN)")
+        old = paper.slug
+        paper.title = "Observation of a new particle"
+        paper.renew_slug()
+        self.assertTrue(paper.slug.startswith("observation-of-a-new-particle-"))
+        self.assertEqual(list(paper.old_slugs.values_list("slug", flat=True)), [old])
+
+    def test_old_address_finds_the_paper_under_its_new_slug(self):
+        paper = make_paper(title="Wrong title")
+        old = paper.slug
+        paper.title = "Right title"
+        paper.renew_slug()
+
+        response = self.client.get(reverse("paper-detail", args=[old]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["slug"], paper.slug)
+        # Counted under the paper, so the next visit by its new address doesn't count again.
+        self.client.get(reverse("paper-detail", args=[paper.slug]))
+        paper.refresh_from_db()
+        self.assertEqual(paper.view_count, 1)
+
+    def test_old_address_of_a_hidden_paper_is_not_found(self):
+        paper = make_paper(title="Wrong title")
+        old = paper.slug
+        paper.renew_slug()
+        paper.remove()
+        self.assertEqual(self.client.get(reverse("paper-detail", args=[old])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("paper-detail", args=["no-such-paper"])).status_code, 404)

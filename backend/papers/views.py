@@ -11,6 +11,7 @@ from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import Count, F, Q, TextField
 from django.db.models.functions import Cast
+from django.http import Http404
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.generics import ListAPIView, RetrieveAPIView
@@ -253,9 +254,19 @@ class PaperDetailView(RetrieveAPIView):
     serializer_class = PaperDetailSerializer
     lookup_field = "slug"
 
+    def get_object(self):
+        # An old address, from before the paper's title was corrected, finds the paper too. The response
+        # carries the current slug, and the site moves the address bar to it.
+        slug = self.kwargs["slug"]
+        papers = self.get_queryset()
+        paper = papers.filter(slug=slug).first() or papers.filter(old_slugs__slug=slug).first()
+        if paper is None:
+            raise Http404
+        return paper
+
     def retrieve(self, request, *args, **kwargs):
         response = super().retrieve(request, *args, **kwargs)
-        count_view(request, kwargs["slug"])
+        count_view(request, response.data["slug"])
         return response
 
 

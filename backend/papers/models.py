@@ -67,6 +67,13 @@ class Paper(models.Model):
             self.slug = f"{base}-{make_token()}"
         super().save(*args, **kwargs)
 
+    def renew_slug(self) -> None:
+        """Give the paper an address made from its current title, keeping the old one working."""
+        if self.slug:
+            OldSlug.objects.get_or_create(slug=self.slug, defaults={"paper": self})
+        self.slug = ""
+        self.save()
+
     @property
     def has_identifier(self) -> bool:
         return bool(self.doi or self.arxiv_id)
@@ -86,6 +93,17 @@ class Paper(models.Model):
         """Undo remove(). The paper stays offline until someone uploads it again, which draws it anew."""
         self.removed_at = None
         self.save(update_fields=["removed_at", "updated_at"])
+
+
+class OldSlug(models.Model):
+    """An address a paper had before its title was corrected, so links already shared still lead to it."""
+
+    slug = models.SlugField(max_length=100, primary_key=True)
+    paper = models.ForeignKey(Paper, on_delete=models.CASCADE, related_name="old_slugs")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return self.slug
 
 
 class DocumentHash(models.Model):
