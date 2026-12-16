@@ -8,11 +8,23 @@ import { loadTurnstile, SITE_KEY, type TurnstileApi } from '../turnstile.ts'
 const MAX_UPLOAD_MB = 20
 const POLL_MS = 2000
 
-const STEPS: { label: string; statuses: JobStatus[] }[] = [
-  { label: 'Reading the PDF', statuses: ['queued', 'parsing'] },
-  { label: 'Checking it is a research article', statuses: ['classifying'] },
-  { label: 'Reading the whole paper', statuses: ['analyzing', 'verifying'] },
-  { label: 'Drawing the panels', statuses: ['illustrating'] },
+const STEPS: { label: string; statuses: JobStatus[]; doing: string }[] = [
+  { label: 'Reading the PDF', statuses: ['queued', 'parsing'], doing: 'Finding the title, the authors and every section.' },
+  {
+    label: 'Checking it is a research article',
+    statuses: ['classifying'],
+    doing: 'Making sure this is a research article we can tell as a story.',
+  },
+  {
+    label: 'Reading the whole paper',
+    statuses: ['analyzing', 'verifying'],
+    doing: 'Working out why, how and what, and checking every quote against the paper.',
+  },
+  {
+    label: 'Drawing the panels',
+    statuses: ['illustrating'],
+    doing: 'Drawing three panels and bringing them to life. This is the longest step: a few minutes on its own.',
+  },
 ]
 
 function activeStep(status: JobStatus): number {
@@ -209,10 +221,16 @@ export default function UploadBox() {
                   </Step>
                 ))}
               </Stepper>
-              <Typography variant="body2" color="text.secondary">
-                This usually takes two to three minutes. You can leave this page open, or come back to this link
-                later.
-              </Typography>
+              <Typography sx={{ fontWeight: 600 }}>{STEPS[Math.min(activeStep(state.job.status), STEPS.length - 1)].doing}</Typography>
+              <Box>
+                <Typography variant="h6" component="p" sx={{ fontFamily: '"Baloo 2"', fontWeight: 800 }}>
+                  Sit back and relax, this takes a few minutes.
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  A new paper usually takes four to six minutes. You can leave this page open, or come back to this
+                  link later: it will be waiting for you.
+                </Typography>
+              </Box>
             </>
           )}
         </Stack>
