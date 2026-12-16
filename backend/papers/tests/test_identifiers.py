@@ -1,6 +1,6 @@
 from django.test import SimpleTestCase
 
-from papers.identifiers import arxiv_id_from_link, arxiv_year, find_identifiers_in_text, publication_year, normalize_arxiv, normalize_doi, title_key
+from papers.identifiers import arxiv_id_from_doi, arxiv_id_from_link, arxiv_year, doi_from_text, find_identifiers_in_text, publication_year, normalize_arxiv, normalize_doi, title_key
 
 
 class NormalizeDoiTests(SimpleTestCase):
@@ -102,3 +102,27 @@ class ArxivIdFromLinkTests(SimpleTestCase):
         ]:
             with self.subTest(text):
                 self.assertIsNone(arxiv_id_from_link(text))
+
+
+class DoiFromTextTests(SimpleTestCase):
+    def test_dois_people_share(self):
+        for text in [
+            "10.1103/PhysRevLett.116.061102",
+            " doi:10.1103/PhysRevLett.116.061102 ",
+            "DOI: 10.1103/PhysRevLett.116.061102",
+            "https://doi.org/10.1103/PhysRevLett.116.061102",
+            "http://dx.doi.org/10.1103/PhysRevLett.116.061102",
+            "doi.org/10.1103/PhysRevLett.116.061102.",
+        ]:
+            with self.subTest(text):
+                self.assertEqual(doi_from_text(text), "10.1103/physrevlett.116.061102")
+
+    def test_not_a_doi(self):
+        for text in ["", "https://example.com/10.1103/x", "1706.03762", "https://arxiv.org/abs/1706.03762", "10.1103"]:
+            with self.subTest(text):
+                self.assertIsNone(doi_from_text(text))
+
+    def test_arxiv_issued_doi(self):
+        self.assertEqual(arxiv_id_from_doi("10.48550/arxiv.1706.03762"), "1706.03762")
+        self.assertEqual(arxiv_id_from_doi(doi_from_text("https://doi.org/10.48550/arXiv.2401.01234")), "2401.01234")
+        self.assertIsNone(arxiv_id_from_doi("10.1103/physrevlett.116.061102"))

@@ -46,6 +46,24 @@ def arxiv_id_from_link(text: str) -> str | None:
     return match.group(1) if match else None
 
 
+# A DOI as people paste it: 10.1038/nature14539, doi:10.1038/..., or https://doi.org/10.1038/...
+DOI_LINK_RE = re.compile(r"^(?:doi\s*:\s*|(?:https?://)?(?:dx\.)?doi\.org/)?(10\.\d{4,9}/\S+)$", re.IGNORECASE)
+# DOIs arXiv gives its own papers: 10.48550/arXiv.1706.03762
+ARXIV_DOI_RE = re.compile(r"^10\.48550/arxiv\.(\d{4}\.\d{4,5})(?:v\d+)?$", re.IGNORECASE)
+
+
+def doi_from_text(text: str) -> str | None:
+    """'https://doi.org/10.1038/Nature14539' -> '10.1038/nature14539'. None for anything else."""
+    match = DOI_LINK_RE.match(text.strip())
+    return normalize_doi(match.group(1)) if match else None
+
+
+def arxiv_id_from_doi(doi: str) -> str | None:
+    """The arXiv ID inside a DOI that arXiv itself issued, if it is one."""
+    match = ARXIV_DOI_RE.match(doi)
+    return match.group(1) if match else None
+
+
 def arxiv_year(arxiv_id: str | None) -> int | None:
     """Year of first submission, encoded in new-style IDs: '1706.03762' -> 2017."""
     if not arxiv_id or not ARXIV_BARE_RE.match(arxiv_id):
