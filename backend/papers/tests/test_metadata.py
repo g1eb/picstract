@@ -88,6 +88,10 @@ class LookUpTests(SimpleTestCase):
         found, _ = self.look_up(reply(json=work), doi="10.1/x")
         self.assertEqual(found.title, "Cas9 in vivo & beyond")
 
+    def test_footnote_mark_on_a_crossref_title_is_removed(self):
+        found, _ = self.look_up(reply(json={"message": {"title": ["Hybrid forecasting of geopolitical events†"]}}), doi="10.1/x")
+        self.assertEqual(found.title, "Hybrid forecasting of geopolitical events")
+
     def test_unknown_identifiers_find_nothing(self):
         found, _ = self.look_up(reply(text=ARXIV_UNKNOWN), arxiv_id="9999.99999")
         self.assertIsNone(found)

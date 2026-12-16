@@ -16,6 +16,7 @@ import requests
 from defusedxml.ElementTree import fromstring
 
 from .identifiers import normalize_doi
+from .tei import FOOTNOTE_MARKS
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +83,8 @@ def from_crossref(doi: str) -> Metadata | None:
     date_parts = (work.get("issued") or {}).get("date-parts") or [[None]]
     year = date_parts[0][0]
     return Metadata(
-        title=_clean((work.get("title") or [""])[0]),
+        # Some publishers' records keep the title's footnote mark: "Hybrid forecasting of geopolitical events†".
+        title=FOOTNOTE_MARKS.sub("", _clean((work.get("title") or [""])[0])),
         authors=authors,
         year=year if isinstance(year, int) else None,
         venue=_clean((work.get("container-title") or [""])[0]),
