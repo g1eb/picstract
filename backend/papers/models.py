@@ -2,7 +2,11 @@ import secrets
 import uuid
 
 from django.db import models
+from django.utils import timezone
 from django.utils.text import slugify
+
+# Shown to anyone who uploads a paper we have taken down.
+REMOVED_MESSAGE = "This paper can't be turned into a Picstract."
 
 TOKEN_ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789"
 
@@ -36,6 +40,8 @@ class Paper(models.Model):
 
     visibility = models.CharField(max_length=10, choices=Visibility, default=Visibility.UNLISTED)
     is_published = models.BooleanField(default=False)  # True once all panels are generated
+    # Taken down by us: hidden, drawings deleted, and any new upload of it refused. See remove().
+    removed_at = models.DateTimeField(null=True, blank=True)
     analysis = models.JSONField(default=dict, blank=True)  # verified Why / How / What output
 
     created_at = models.DateTimeField(auto_now_add=True)
@@ -57,6 +63,21 @@ class Paper(models.Model):
     @property
     def has_identifier(self) -> bool:
         return bool(self.doi or self.arxiv_id)
+
+    def remove(self) -> None:
+        """Take the paper down for good: off the site, its drawings deleted from disk, and kept as a
+        record so that any later upload of it, in any copy, is refused instead of drawn again."""
+        self.is_published = False
+        self.removed_at = self.removed_at or timezone.now()
+        self.save(update_fields=["is_published", "removed_at", "updated_at"])
+        for panel in self.panels.all():
+            if panel.image:
+                panel.image.delete(save=True)
+
+    def allow_again(self) -> None:
+        """Undo remove(). The paper stays offline until someone uploads it again, which draws it anew."""
+        self.removed_at = None
+        self.save(update_fields=["removed_at", "updated_at"])
 
 
 class DocumentHash(models.Model):

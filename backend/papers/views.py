@@ -16,7 +16,7 @@ from rest_framework.views import APIView
 
 from . import turnstile
 from .budget import budget_available
-from .models import DocumentHash, Job, Paper
+from .models import REMOVED_MESSAGE, DocumentHash, Job, Paper
 from .serializers import JobSerializer, PaperDetailSerializer, PaperListSerializer
 from .tasks import process_job
 from .validation import PdfValidationError, validate_pdf
@@ -57,6 +57,10 @@ class JobCreateView(APIView):
         except PdfValidationError as exc:
             code = status.HTTP_413_REQUEST_ENTITY_TOO_LARGE if exc.code == "too_large" else 400
             return error(exc.code, exc.message, code)
+
+        # 0b. A paper we took down: refuse before anything is spent on it.
+        if DocumentHash.objects.filter(sha256=info.sha256, paper__removed_at__isnull=False).exists():
+            return error("removed", REMOVED_MESSAGE, status.HTTP_403_FORBIDDEN)
 
         # 1. Exact file already turned into a finished Picstract: free.
         known = DocumentHash.objects.select_related("paper").filter(

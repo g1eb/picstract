@@ -16,7 +16,7 @@ from .drawing import drawing_kwargs
 from .classify import Classification, classification_request
 from .identifiers import arxiv_year, find_identifiers_in_text, publication_year, title_key
 from .svg import InvalidSvg, clean_svg
-from .models import DocumentHash, Job, Panel, Paper, make_token
+from .models import REMOVED_MESSAGE, DocumentHash, Job, Panel, Paper, make_token
 from .tei import ParsedPaper, parse_tei
 from .verify import PANELS, VerificationFailed, verify
 
@@ -128,12 +128,19 @@ def run_parsing(job: Job) -> None:
     first_last = parsed.authors[0]["last"] if parsed.authors else ""
     key = title_key(parsed.title, first_last)
 
+    removed = False
     with transaction.atomic():
         paper = find_existing_paper(parsed, key)
-        if paper and paper.is_published:
+        if paper and paper.removed_at:
+            # Another copy of a paper we took down: refuse it, and remember this file too.
+            DocumentHash.objects.get_or_create(sha256=job.sha256, defaults={"paper": paper})
+            removed = True
+        elif paper and paper.is_published:
             # Another copy of an already finished paper: remember this file too, and we're done.
             DocumentHash.objects.get_or_create(sha256=job.sha256, defaults={"paper": paper})
             job.paper = paper
+    if removed:
+        raise StageError(Job.Status.REJECTED, "removed", REMOVED_MESSAGE)
     if job.paper_id:
         raise StageError(Job.Status.DONE, "", "")
 
@@ -269,7 +276,14 @@ def run_illustration(job: Job, redraw: bool = False) -> None:
             paper.save(update_fields=["analysis", "updated_at"])
 
     with transaction.atomic():
-        paper.is_published = True
-        paper.save(update_fields=["is_published", "updated_at"])
-        finish(job, Job.Status.DONE)
+        # Taken down while it was being drawn: don't put it back up.
+        removed = Paper.objects.select_for_update().filter(pk=paper.pk, removed_at__isnull=False).exists()
+        if not removed:
+            paper.is_published = True
+            paper.save(update_fields=["is_published", "updated_at"])
+            finish(job, Job.Status.DONE)
+    if removed:
+        paper.refresh_from_db()
+        paper.remove()  # deletes the drawings just made
+        raise StageError(Job.Status.REJECTED, "removed", REMOVED_MESSAGE)
     logger.info("Job %s published %s", job.id, paper.slug)
