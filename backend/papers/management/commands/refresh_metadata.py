@@ -1,3 +1,5 @@
+import re
+
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
@@ -84,8 +86,13 @@ class Command(BaseCommand):
             doi=paper.doi, arxiv_id=paper.arxiv_id,
         )
         paper.save()
-        if "title" in changes:
+        # A new address only for a different title, not for a dash or capital letter written otherwise.
+        if "title" in changes and self.words(changes["title"][0]) != self.words(changes["title"][1]):
             paper.renew_slug()
+
+    @staticmethod
+    def words(title: str) -> list[str]:
+        return re.findall(r"[a-z0-9]+", title.lower())
 
     @staticmethod
     def names(authors: list[dict]) -> str:

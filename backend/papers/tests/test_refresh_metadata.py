@@ -52,6 +52,12 @@ class RefreshMetadataTests(TestCase):
         self.assertIn(f"saved as {self.paper.slug}", out)
         self.assertEqual(Paper.objects.get(old_slugs__slug=self.old_slug), self.paper)
 
+    def test_title_written_slightly_differently_keeps_its_address(self):
+        Paper.objects.filter(pk=self.paper.pk).update(title="A Dual-RNA-Guided DNA Endonuclease")
+        self.run_command(self.old_slug, "--apply", found=Metadata(title="A Dual-RNA–Guided DNA Endonuclease"))
+        self.assertEqual(self.paper.title, "A Dual-RNA–Guided DNA Endonuclease")
+        self.assertEqual(self.paper.slug, self.old_slug)
+
     def test_nothing_to_correct(self):
         Paper.objects.filter(pk=self.paper.pk).update(
             title=TITLE, venue="Physics Letters B", doi="10.1016/j.physletb.2012.08.020",
