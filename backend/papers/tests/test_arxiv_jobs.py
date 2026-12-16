@@ -33,6 +33,7 @@ class ArxivJobTests(TestCase):
             ("papers.views.turnstile.verify", {}),
             ("papers.views.metadata.from_arxiv", {"return_value": FOUND}),
             ("papers.views.fetch_pdf", {"return_value": make_pdf_bytes()}),
+            ("papers.views.metadata.find_arxiv_id", {"return_value": "1602.03837"}),
         ]:
             patcher = mock.patch(target, **kwargs)
             setattr(self, target.rsplit(".", 1)[1], patcher.start())
@@ -80,7 +81,7 @@ class ArxivJobTests(TestCase):
         self.from_arxiv.assert_not_called()
 
     def test_not_an_arxiv_link(self, delay):
-        for link in ["https://example.com/paper.pdf", "", "http://169.254.169.254/latest/meta-data"]:
+        for link in ["https://example.com/paper.pdf", "", "http://169.254.169.254/latest/meta-data", "10.1103"]:
             with self.subTest(link):
                 response = self.post(link)
                 self.assertEqual((response.status_code, response.json()["error_code"]), (400, "not_arxiv"))
@@ -126,3 +127,35 @@ class ArxivJobTests(TestCase):
     def test_paused(self, delay):
         self.assertEqual(self.post().status_code, 503)
         self.from_arxiv.assert_not_called()
+
+    def test_doi_leads_to_the_paper_on_arxiv(self, delay):
+        response = self.post("https://doi.org/10.1103/PhysRevLett.116.061102")
+
+        self.assertEqual(response.status_code, 202, response.content)
+        self.find_arxiv_id.assert_called_once_with("10.1103/physrevlett.116.061102")
+        self.fetch_pdf.assert_called_once_with("1602.03837")
+        self.assertEqual(Job.objects.get().original_filename, "arXiv-1602.03837.pdf")
+
+    def test_doi_of_a_paper_already_here(self, delay):
+        paper = Paper.objects.create(title="Gravitational waves", doi="10.1103/physrevlett.116.061102", is_published=True)
+        response = self.post("10.1103/PhysRevLett.116.061102")
+        self.assertEqual((response.status_code, response.json()["paper_slug"]), (200, paper.slug))
+        self.find_arxiv_id.assert_not_called()
+
+    def test_doi_found_on_arxiv_for_a_paper_already_here_by_its_arxiv_id(self, delay):
+        paper = Paper.objects.create(title="Gravitational waves", arxiv_id="1602.03837", is_published=True)
+        response = self.post("doi:10.1103/PhysRevLett.116.061102")
+        self.assertEqual((response.status_code, response.json()["paper_slug"]), (200, paper.slug))
+        self.fetch_pdf.assert_not_called()
+
+    def test_doi_not_on_arxiv(self, delay):
+        self.find_arxiv_id.return_value = None
+        response = self.post("10.1038/s41586-021-03819-2")
+        self.assertEqual((response.status_code, response.json()["error_code"]), (404, "not_on_arxiv"))
+        self.fetch_pdf.assert_not_called()
+
+    def test_doi_lookup_unreachable(self, delay):
+        self.find_arxiv_id.side_effect = requests.ConnectionError("down")
+        with self.assertLogs("papers.views", "WARNING"):
+            response = self.post("10.1038/s41586-021-03819-2")
+        self.assertEqual((response.status_code, response.json()["error_code"]), (503, "arxiv_unavailable"))

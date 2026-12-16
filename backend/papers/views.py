@@ -26,7 +26,7 @@ from . import metadata, turnstile
 from .arxiv import ArxivPdfError, fetch_pdf
 from .budget import budget_available, next_month_start
 from .categories import Category
-from .identifiers import arxiv_id_from_link
+from .identifiers import arxiv_id_from_link, doi_from_text
 from .models import REMOVED_MESSAGE, DocumentHash, Job, Paper
 from .serializers import JobSerializer, PaperDetailSerializer, PaperListSerializer
 from .tasks import process_job
@@ -179,34 +179,64 @@ class JobCreateView(APIView):
         return accept_pdf(request, file)
 
 
+def known_paper(paper: Paper | None) -> Response | None:
+    """The answer for a paper already in Picstract, if it is: refused if we took it down, or the
+    finished Picstract, for free."""
+    if paper and paper.removed_at:
+        return error("removed", REMOVED_MESSAGE, status.HTTP_403_FORBIDDEN)
+    if paper and paper.is_published:
+        return Response(
+            {"id": None, "status": Job.Status.DONE, "paper_slug": paper.slug, "paper_title": paper.title},
+            status=status.HTTP_200_OK,
+        )
+    return None
+
+
+def arxiv_unavailable(what: str) -> Response:
+    logger.warning("arXiv lookup failed for %s", what, exc_info=True)
+    return error("arxiv_unavailable", "We couldn't reach arXiv. Please try again later.",
+                 status.HTTP_503_SERVICE_UNAVAILABLE)
+
+
 class ArxivJobCreateView(APIView):
-    """Submit an arXiv link instead of uploading the PDF. Returns what an upload would, once the link is
-    known to lead to a paper; the PDF is then fetched from arXiv and goes through the same checks."""
+    """Submit an arXiv link or a DOI instead of uploading the PDF. Returns what an upload would, once it is
+    known to lead to a paper on arXiv; the PDF is then fetched from arXiv and goes through the same checks."""
 
     def post(self, request):
         if refusal := check_human(request):
             return refusal
-        arxiv_id = arxiv_id_from_link(str(request.data.get("url", "")))
+        text = str(request.data.get("url", ""))
+        arxiv_id = arxiv_id_from_link(text)
         if not arxiv_id:
-            return error("not_arxiv", "Paste a link to a paper on arXiv, like https://arxiv.org/abs/1706.03762.",
-                         status.HTTP_400_BAD_REQUEST)
+            doi = doi_from_text(text)
+            if not doi:
+                return error(
+                    "not_arxiv",
+                    "Paste an arXiv link or a DOI, like https://arxiv.org/abs/1706.03762 or 10.1103/PhysRevLett.116.061102.",
+                    status.HTTP_400_BAD_REQUEST,
+                )
+            # Already here: answer without asking anyone anything.
+            if answer := known_paper(Paper.objects.filter(doi=doi).first()):
+                return answer
+            try:
+                arxiv_id = metadata.find_arxiv_id(doi)
+            except Exception:
+                return arxiv_unavailable(doi)
+            if not arxiv_id:
+                return error(
+                    "not_on_arxiv",
+                    "We couldn't find this paper on arXiv, so we can't fetch it for you. If you have the PDF, "
+                    "upload it instead.",
+                    status.HTTP_404_NOT_FOUND,
+                )
 
-        # Already here: answer without asking arXiv anything.
-        paper = Paper.objects.filter(arxiv_id=arxiv_id).first()
-        if paper and paper.removed_at:
-            return error("removed", REMOVED_MESSAGE, status.HTTP_403_FORBIDDEN)
-        if paper and paper.is_published:
-            return Response(
-                {"id": None, "status": Job.Status.DONE, "paper_slug": paper.slug, "paper_title": paper.title},
-                status=status.HTTP_200_OK,
-            )
+        if answer := known_paper(Paper.objects.filter(arxiv_id=arxiv_id).first()):
+            return answer
 
         try:
             found = metadata.from_arxiv(arxiv_id)
         except Exception:
-            logger.warning("arXiv lookup failed for %s", arxiv_id, exc_info=True)
-            return error("arxiv_unavailable", "We couldn't reach arXiv. Please try again later.",
-                         status.HTTP_503_SERVICE_UNAVAILABLE)
+            return arxiv_unavailable(arxiv_id)
         if not found:
             return error("arxiv_not_found", "We couldn't find that paper on arXiv. Check the link and try again.",
                          status.HTTP_404_NOT_FOUND)
