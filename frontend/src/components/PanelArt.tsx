@@ -6,6 +6,7 @@ import { animatePanel } from '../panelMotion.ts'
 /**
  * A panel's drawing. SVG drawings are placed inline so their labelled parts can move; the
  * server has already stripped them down to plain shapes. Older raster images show as is.
+ * Hovering shows the description, as on xkcd.
  */
 export default function PanelArt({ panel, animate = true }: { panel: Panel; animate?: boolean }) {
   const box = useRef<HTMLDivElement>(null)
@@ -35,11 +36,12 @@ export default function PanelArt({ panel, animate = true }: { panel: Panel; anim
         ref={box}
         role="img"
         aria-label={panel.alt_text}
+        title={panel.alt_text}
         sx={{ ...fill, '& > svg': fill }}
         dangerouslySetInnerHTML={{ __html: markup }}
       />
     )
   }
   if (!panel.image || inline) return <Box sx={{ ...fill, bgcolor: '#fff6e0' }} />
-  return <Box component="img" src={panel.image} alt={panel.alt_text} sx={{ ...fill, objectFit: 'cover' }} />
+  return <Box component="img" src={panel.image} alt={panel.alt_text} title={panel.alt_text} sx={{ ...fill, objectFit: 'cover' }} />
 }
