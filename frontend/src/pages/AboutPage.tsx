@@ -44,8 +44,8 @@ export default function AboutPage() {
       <Section title="What happens to an uploaded paper">
         <Typography sx={{ mb: 1.5, font: 'inherit' }}>
           Your PDF is read on Picstract's own server to pull out its text. The file itself is deleted as soon as that
-          is done, and the extracted text once the Picstract is finished. A paper sent as an arXiv link is fetched from
-          arXiv and handled the same way.
+          is done, and the extracted text once the Picstract is finished. A paper sent as an arXiv link or a DOI is
+          fetched from arXiv and handled the same way.
         </Typography>
         <Typography sx={{ mb: 1.5, font: 'inherit' }}>
           That text is sent to Anthropic, the company behind Claude, which writes the story and draws the panels.
@@ -64,7 +64,8 @@ export default function AboutPage() {
           <Link href="https://arxiv.org" target="_blank" rel="noopener">
             arXiv
           </Link>
-          . Only the identifier is sent to them.
+          . Only the identifier is sent to them, plus the paper's published title when a DOI is searched for on
+          arXiv.
         </Typography>
         <Typography sx={{ mb: 1.5, font: 'inherit' }}>
           What stays is the Picstract: the paper's title, authors, year, journal, abstract and identifiers, the story
