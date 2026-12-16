@@ -13,8 +13,11 @@ const showcaseGrid = {
   '& > :nth-of-type(3)': { display: { xs: 'block', sm: 'none', md: 'block' } },
 } as const
 
-/** A few papers from the gallery, so visitors see what Picstract makes before they upload. */
-export default function FeaturedPapers() {
+/**
+ * A few papers from the gallery, so visitors see what Picstract makes before they upload.
+ * `onSettled` is told once the papers are shown, or once it's clear there are none to show.
+ */
+export default function FeaturedPapers({ onSettled }: { onSettled?: () => void }) {
   const [papers, setPapers] = useState<PaperCard[]>([])
 
   useEffect(() => {
@@ -23,10 +26,11 @@ export default function FeaturedPapers() {
       .then((results) => !cancelled && setPapers(results))
       // Nice to have: if the gallery can't load, the home page simply goes without it.
       .catch(() => {})
+      .finally(() => !cancelled && onSettled?.())
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [onSettled])
 
   if (papers.length === 0) return null
 
