@@ -2,14 +2,21 @@ import { Link as RouterLink } from 'react-router-dom'
 import { Box, Card, CardActionArea, Stack, Typography } from '@mui/material'
 import type { PaperCard } from '../api.ts'
 import { formatAuthors } from '../format.tsx'
-import { ink } from '../theme.ts'
+import { ink, riseIn } from '../theme.ts'
 import FieldChip from './FieldChip.tsx'
 
+interface Props {
+  paper: PaperCard
+  headingLevel?: 'h2' | 'h3'
+  /** Its place among the cards appearing together, which staggers their entrance. Without it, no entrance. */
+  order?: number
+}
+
 /** A paper in the gallery: its three panels, title, authors and one-line summary. */
-export default function GalleryCard({ paper, headingLevel = 'h2' }: { paper: PaperCard; headingLevel?: 'h2' | 'h3' }) {
+export default function GalleryCard({ paper, headingLevel = 'h2', order }: Props) {
   const meta = [formatAuthors(paper.authors, 1), paper.year].filter(Boolean).join(' · ')
   return (
-    <Card variant="outlined" sx={{ height: '100%' }}>
+    <Card variant="outlined" sx={{ height: '100%', ...(order !== undefined && riseIn(order)) }}>
       <CardActionArea
         component={RouterLink}
         to={`/p/${paper.slug}`}

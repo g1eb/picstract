@@ -41,8 +41,8 @@ export default function FeaturedPapers() {
         </Button>
       </Box>
       <Box sx={showcaseGrid}>
-        {papers.map((paper) => (
-          <GalleryCard key={paper.slug} paper={paper} headingLevel="h3" />
+        {papers.map((paper, order) => (
+          <GalleryCard key={paper.slug} paper={paper} headingLevel="h3" order={order} />
         ))}
       </Box>
     </Stack>

@@ -1,4 +1,5 @@
 import { createTheme } from '@mui/material'
+import { keyframes } from '@mui/material/styles'
 
 /** The warm paper-and-ink palette of our WikiTown project. */
 export const ink = {
@@ -112,3 +113,20 @@ export const cardGrid = {
   gap: 3,
   gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)' },
 } as const
+
+const rise = keyframes`
+  from { opacity: 0; transform: translateY(12px); }
+`
+
+/**
+ * A card's entrance: a short slide up and fade in, a quieter cousin of the home page's question boxes.
+ * Cards come in one after another, but only the first few wait, so a full page of results doesn't trickle in.
+ */
+export function riseIn(order: number) {
+  return {
+    // "backwards" holds the start until the card's turn, then lets go, so nothing lingers once it has played.
+    animation: `${rise} 450ms cubic-bezier(0.5, 1, 0.89, 1) ${Math.min(order, 6) * 60}ms backwards`,
+    '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+    '@media print': { animation: 'none' },
+  } as const
+}
