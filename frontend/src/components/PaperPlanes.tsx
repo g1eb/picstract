@@ -151,7 +151,7 @@ export default function PaperPlanes() {
     <div
       ref={fieldRef}
       aria-hidden="true"
-      style={{ position: 'fixed', inset: 0, overflow: 'hidden', zIndex: 0, pointerEvents: 'none', opacity: 0.32 }}
+      style={{ position: 'fixed', inset: 0, overflow: 'hidden', zIndex: 0, pointerEvents: 'none', opacity: 0.25 }}
     />
   )
 }
