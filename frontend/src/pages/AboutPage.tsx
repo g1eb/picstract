@@ -55,6 +55,17 @@ export default function AboutPage() {
           , which don't let it train its models on what we send.
         </Typography>
         <Typography sx={{ mb: 1.5, font: 'inherit' }}>
+          If the paper has a DOI or an arXiv ID, Picstract looks up its title, authors and journal on{' '}
+          <Link href="https://www.crossref.org" target="_blank" rel="noopener">
+            Crossref
+          </Link>{' '}
+          and{' '}
+          <Link href="https://arxiv.org" target="_blank" rel="noopener">
+            arXiv
+          </Link>
+          . Only the identifier is sent to them.
+        </Typography>
+        <Typography sx={{ mb: 1.5, font: 'inherit' }}>
           What stays is the Picstract: the paper's title, authors, year, journal, abstract and identifiers, the story
           with its short quotations from the paper, and the three drawings. A fingerprint of the file is kept too, so
           the same PDF uploaded again opens the existing Picstract.
